@@ -7,7 +7,7 @@ const MAX_RETRIES = 3;
 const FETCH_TIMEOUT = 45000; // 45 seconds timeout
 
 export default async function handler(req, res) {
-  const { country, limit = 50, page = 1, search = '', category } = req.query;
+  const { country, limit = 50, page = 1, search = '', category, language } = req.query;
 
   // Validate inputs
   const numLimit = Math.min(Math.max(parseInt(limit) || 50, 1), 200);
@@ -52,25 +52,33 @@ export default async function handler(req, res) {
             clearTimeout(timeoutId);
             
             if (!response.ok) {
-              throw new Error(`HTTP ${response.status}`);
+              const nonRetryable = [400, 401, 403, 404, 410].includes(response.status);
+              const err = new Error(`HTTP ${response.status}`);
+              err.nonRetryable = nonRetryable;
+              throw err;
             }
             
             return url.endsWith('.json') ? response.json() : response.text();
           } catch (error) {
+            if (error.nonRetryable || i === retries - 1) {
+              console.warn(`Fetch failed for ${url}:`, error.message);
+              throw error;
+            }
             console.warn(`Fetch attempt ${i + 1} failed for ${url}:`, error.message);
-            if (i === retries - 1) throw error;
             await new Promise(resolve => setTimeout(resolve, 1000 * (i + 1))); // Exponential backoff
           }
         }
       };
 
-      const [channelsRes, m3uRes1, m3uRes2, m3uRes3, m3uRes4, m3uRes5] = await Promise.allSettled([
+      const [channelsRes, m3uRes1, m3uRes2, m3uRes3, m3uRes4, m3uRes5, m3uRes6, m3uRes7] = await Promise.allSettled([
         fetchWithRetry('https://iptv-org.github.io/api/channels.json'),
         fetchWithRetry('https://iptv-org.github.io/iptv/index.m3u'),
         fetchWithRetry('https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m3u8'),
-        fetchWithRetry('https://raw.githubusercontent.com/iptv-org/iptv/master/channels/us.m3u'),
-        fetchWithRetry('https://raw.githubusercontent.com/iptv-org/iptv/master/channels/uk.m3u'),
-        fetchWithRetry('https://raw.githubusercontent.com/FunctionError/PiratesTv/main/combined_playlist.m3u')
+        fetchWithRetry('https://iptv-org.github.io/iptv/countries/us.m3u'),
+        fetchWithRetry('https://iptv-org.github.io/iptv/countries/uk.m3u'),
+        fetchWithRetry('https://iptv-org.github.io/iptv/countries/in.m3u'),
+        fetchWithRetry('https://raw.githubusercontent.com/iptv-org/iptv/refs/heads/master/streams/in.m3u'),
+        fetchWithRetry('https://iptv-org.github.io/iptv/categories/sports.m3u')
       ]);
 
       // Extract successful results
@@ -80,6 +88,8 @@ export default async function handler(req, res) {
       const m3uData3 = m3uRes3.status === 'fulfilled' ? m3uRes3.value : '';
       const m3uData4 = m3uRes4.status === 'fulfilled' ? m3uRes4.value : '';
       const m3uData5 = m3uRes5.status === 'fulfilled' ? m3uRes5.value : '';
+      const m3uData6 = m3uRes6.status === 'fulfilled' ? m3uRes6.value : '';
+      const m3uData7 = m3uRes7.status === 'fulfilled' ? m3uRes7.value : '';
 
       const channelsMap = new Map();
       const channelsByName = new Map();
@@ -90,7 +100,7 @@ export default async function handler(req, res) {
          });
       }
 
-      const m3uRes = m3uData1 + '\n' + m3uData2 + '\n' + m3uData3 + '\n' + m3uData4 + '\n' + m3uData5;
+      const m3uRes = [m3uData1, m3uData2, m3uData3, m3uData4, m3uData5, m3uData6, m3uData7].join('\n');
       const lines = m3uRes.split('\n');
       const combined = [];
       let currentAttrs = {};
@@ -137,12 +147,17 @@ export default async function handler(req, res) {
                finalLogo = `https://logo.clearbit.com/${cleanDomainName}.tv`;
             }
             
+            const rawLangs = Array.isArray(cInfo.languages) ? cInfo.languages : [];
+            const attrLang = currentAttrs['tvg-language'] ? currentAttrs['tvg-language'].toLowerCase().split(',').map(s => s.trim()).filter(Boolean) : [];
+            const languages = Array.from(new Set([...rawLangs, ...attrLang]));
+
             combined.push({
                id: cleanId || `unknown-${combined.length}`,
                name: finalName,
                logo: finalLogo,
                category: currentAttrs['group-title'] || (Array.isArray(cInfo.categories) && cInfo.categories[0]) || "General",
-               country: cInfo.country || "Int",
+               country: cInfo.country || (currentAttrs['tvg-country'] || "Int"),
+               languages,
                url: line
             });
             // Reset state
@@ -167,7 +182,16 @@ export default async function handler(req, res) {
     let results = channelsCache || [];
 
     if (country && country !== 'all') {
-       results = results.filter(c => c.country?.toLowerCase() === country.toLowerCase());
+       const normalizedCountry = country.toLowerCase() === 'uk' ? 'gb' : country.toLowerCase();
+       results = results.filter(c => c.country?.toLowerCase() === normalizedCountry);
+    }
+
+    if (language && language !== 'all') {
+       const langLower = language.toLowerCase();
+       results = results.filter(c =>
+         (Array.isArray(c.languages) && c.languages.some(l => l.toLowerCase().includes(langLower))) ||
+         c.name?.toLowerCase().includes(langLower)
+       );
     }
 
     if (category && category !== 'all') {

@@ -1,7 +1,7 @@
-const Hls = require('hls.js');
+import Hls from 'hls.js';
 
-// Export HLS configuration for server-side usage
-module.exports = {
+// Export HLS configuration
+const hlsConfig = {
   Hls,
   getOptimalConfig: (isLive = false, lowLatency = false) => ({
     maxBufferLength: isLive ? (lowLatency ? 6 : 30) : 60,
@@ -40,3 +40,5 @@ module.exports = {
     };
   }
 };
+
+export default hlsConfig;

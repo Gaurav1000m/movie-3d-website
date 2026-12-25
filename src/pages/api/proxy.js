@@ -76,8 +76,6 @@ export default async function handler(req, res) {
       const response = await fetch(url, { 
         headers: fetchHeaders,
         signal: controller.signal,
-        // Keep-alive for streaming
-        keepalive: true,
       });
       
       clearTimeout(timeoutId);
@@ -202,13 +200,23 @@ export default async function handler(req, res) {
         }
       }
       
-      // If response not ok, throw to trigger retry
-      throw new Error(`HTTP ${response.status}`);
+      // Fast-fail on non-retryable upstream statuses (offline / blocked / missing)
+      const nonRetryableStatuses = [400, 401, 403, 404, 410, 451, 502, 503];
+      if (nonRetryableStatuses.includes(response.status)) {
+        return res.status(response.status).json({
+          error: `Stream upstream returned HTTP ${response.status}`,
+          status: response.status,
+          url,
+        });
+      }
+
+      // If response not ok, throw to trigger retry for transient errors
+      const httpErr = new Error(`HTTP ${response.status}`);
+      httpErr.status = response.status;
+      throw httpErr;
       
     } catch (err) {
       lastError = err;
-      console.warn(`Proxy attempt ${attempt + 1}/${MAX_RETRIES} failed for ${url}:`, err.message);
-      
       if (attempt < MAX_RETRIES - 1) {
         await new Promise(resolve => setTimeout(resolve, RETRY_DELAY * (attempt + 1)));
       }
@@ -216,9 +224,6 @@ export default async function handler(req, res) {
   }
   
   // All retries exhausted
-  console.error('Proxy Error for URL:', url, lastError?.message);
-  
-  // More specific error handling
   if (lastError?.name === 'AbortError') {
     return res.status(408).json({ error: "Request timeout - stream may be unavailable" });
   }
@@ -228,6 +233,6 @@ export default async function handler(req, res) {
   }
   
   if (!res.writableEnded) {
-      return res.status(500).json({ error: "Stream proxy error", details: lastError?.message });
+      return res.status(lastError?.status || 502).json({ error: "Stream proxy error", details: lastError?.message });
   }
 }

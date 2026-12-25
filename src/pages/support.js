@@ -48,7 +48,7 @@ export default function Support() {
 
       <div className="container mx-auto px-6 relative z-10 max-w-4xl">
         <div className="flex items-center gap-4 mb-10">
-           <Link href="/myspace" className="w-10 h-10 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center transition-colors">
+           <Link href="/" className="w-10 h-10 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center transition-colors">
                <ArrowLeft size={20} className="text-gray-300" />
            </Link>
            <div>

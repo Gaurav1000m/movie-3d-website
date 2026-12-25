@@ -153,5 +153,13 @@ export const getMoviesList = async (page = 1) => {
 export const getTvShowsList = async (page = 1) => {
   const data = await fetchWithCache(`/discover/tv?page=${page}`);
   return data?.results || [];
-}
+};
+
+export const getMediaLogo = async (type, id) => {
+  const data = await fetchWithCache(`/${type}/${id}/images?include_image_language=en,null`);
+  const logos = data?.logos || [];
+  if (logos.length === 0) return null;
+  const enLogo = logos.find((l) => l.iso_639_1 === 'en') || logos[0];
+  return enLogo?.file_path || null;
+};
 

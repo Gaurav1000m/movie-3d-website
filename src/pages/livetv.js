@@ -1,241 +1,465 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import Head from 'next/head';
 import Image from 'next/image';
+import { useRouter } from 'next/router';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Search, Play, AlertCircle, Radio } from 'lucide-react';
+import { Play, AlertCircle, Search, X, ChevronLeft, ChevronRight, Star } from 'lucide-react';
 import HlsPlayer from '../components/HlsPlayer';
+
+const CATEGORIES = [
+  { id: 'all', name: 'All Channels' },
+  { id: 'news', name: 'News' },
+  { id: 'sports', name: 'Sports' },
+  { id: 'entertainment', name: 'Entertainment' },
+  { id: 'movies', name: 'Movies' },
+  { id: 'music', name: 'Music' },
+  { id: 'kids', name: 'Kids' },
+  { id: 'documentary', name: 'Documentary' },
+];
 
 const REGIONS = [
   { code: 'all', name: 'All Regions' },
-  { code: 'us', name: 'United States' },
   { code: 'in', name: 'India' },
-  { code: 'uk', name: 'United Kingdom' },
+  { code: 'us', name: 'United States' },
+  { code: 'gb', name: 'United Kingdom' },
   { code: 'ca', name: 'Canada' },
   { code: 'au', name: 'Australia' },
-  { code: 'int', name: 'International' },
+  { code: 'ae', name: 'Middle East' },
+  { code: 'jp', name: 'Japan' },
+  { code: 'kr', name: 'South Korea' },
 ];
 
+const LANGUAGES = [
+  { code: 'all', name: 'All Languages' },
+  { code: 'hin', name: 'Hindi' },
+  { code: 'eng', name: 'English' },
+  { code: 'tam', name: 'Tamil' },
+  { code: 'tel', name: 'Telugu' },
+  { code: 'mal', name: 'Malayalam' },
+  { code: 'kan', name: 'Kannada' },
+  { code: 'ben', name: 'Bengali' },
+  { code: 'mar', name: 'Marathi' },
+  { code: 'pan', name: 'Punjabi' },
+];
+
+function handleLogoError(e, name) {
+  const target = e.target;
+  if (!target.src.includes('ui-avatars')) {
+    target.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(
+      name || 'TV'
+    )}&background=16181f&color=ffffff&size=256&bold=true&font-size=0.35`;
+  } else {
+    target.src = 'https://upload.wikimedia.org/wikipedia/commons/4/41/Television_icon.png';
+  }
+}
+
 export default function LiveTV() {
+  const router = useRouter();
   const [channels, setChannels] = useState([]);
   const [page, setPage] = useState(1);
-  const [loading, setLoading] = useState(false);
   const [hasMore, setHasMore] = useState(true);
+  const [loading, setLoading] = useState(false);
 
+  const [category, setCategory] = useState('all');
   const [region, setRegion] = useState('all');
+  const [language, setLanguage] = useState('all');
   const [search, setSearch] = useState('');
   const [activeChannel, setActiveChannel] = useState(null);
   const [playerError, setPlayerError] = useState(false);
+  const [favorites, setFavorites] = useState([]);
   const loadingRef = useRef(false);
 
-  const fetchChannels = useCallback(async (pageNum, currentRegion, currentSearch) => {
-    if (loadingRef.current && pageNum !== 1) return;
-    loadingRef.current = true;
-    setLoading(true);
-    try {
-      const res = await fetch(`/api/channels?page=${pageNum}&limit=40&country=${currentRegion}&search=${currentSearch}`);
-      const data = await res.json();
-      const results = data.results || [];
-      if (pageNum === 1) {
-        setChannels(results);
-      } else {
-        setChannels(prev => [...prev, ...results]);
-      }
-      if (pageNum >= (data.total_pages || 1)) {
-        setHasMore(false);
-      }
-    } catch (err) {
-      console.error('Failed to fetch channels:', err);
-    }
-    setLoading(false);
-    loadingRef.current = false;
-  }, []); // loadingRef is stable, so no loop.
-
-  // Debounced search
   useEffect(() => {
-    const handler = setTimeout(() => {
+    const timer = setTimeout(() => {
+      try {
+        const saved = JSON.parse(localStorage.getItem('cineverse_fav_channels') || '[]');
+        if (Array.isArray(saved)) setFavorites(saved);
+      } catch {
+        // ignore
+      }
+    }, 0);
+    return () => clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    if (router.isReady && router.query.channel) {
+      const q = String(router.query.channel);
+      const timer = setTimeout(() => setSearch(q), 0);
+      return () => clearTimeout(timer);
+    }
+  }, [router.isReady, router.query.channel]);
+
+  const toggleFavorite = (e, ch) => {
+    e.stopPropagation();
+    setFavorites((prev) => {
+      const exists = prev.some((c) => c.id === ch.id && c.url === ch.url);
+      const next = exists
+        ? prev.filter((c) => !(c.id === ch.id && c.url === ch.url))
+        : [ch, ...prev].slice(0, 30);
+      try {
+        localStorage.setItem('cineverse_fav_channels', JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
+  const isFavorite = (ch) =>
+    Boolean(ch && favorites.some((c) => c.id === ch.id && c.url === ch.url));
+
+  const fetchChannels = useCallback(
+    async (pageNum, cat, reg, lang, q) => {
+      if (loadingRef.current && pageNum !== 1) return;
+      loadingRef.current = true;
+      setLoading(true);
+      try {
+        const params = new URLSearchParams({
+          page: String(pageNum),
+          limit: '40',
+          category: cat,
+          country: reg,
+          language: lang,
+          search: q,
+        });
+        const res = await fetch(`/api/channels?${params.toString()}`);
+        const data = await res.json();
+        const results = data.results || [];
+        if (pageNum === 1) {
+          setChannels(results);
+        } else {
+          setChannels((prev) => [...prev, ...results]);
+        }
+        setHasMore(pageNum < (data.total_pages || 1));
+      } catch (err) {
+        console.error('Failed to fetch channels:', err);
+      } finally {
+        setLoading(false);
+        loadingRef.current = false;
+      }
+    },
+    []
+  );
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
       setPage(1);
-      setChannels([]);
-      setHasMore(true);
-      fetchChannels(1, region, search);
-    }, 500);
-    return () => clearTimeout(handler);
-  }, [search, region, fetchChannels]); // Added fetchChannels to dependencies
+      fetchChannels(1, category, region, language, search);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [category, region, language, search, fetchChannels]);
 
   const loadMore = () => {
     if (!hasMore || loading) return;
-    const nextList = page + 1;
-    setPage(nextList);
-    fetchChannels(nextList, region, search);
+    const next = page + 1;
+    setPage(next);
+    fetchChannels(next, category, region, language, search);
   };
 
-  const handlePlayChannel = (channel) => {
-    setActiveChannel(channel);
+  const handlePlay = (ch) => {
+    setActiveChannel(ch);
     setPlayerError(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const activeIdx = activeChannel
+    ? channels.findIndex((c) => c.id === activeChannel.id && c.url === activeChannel.url)
+    : -1;
+
+  const stepChannel = (delta) => {
+    if (!channels.length) return;
+    const cur = activeIdx === -1 ? 0 : activeIdx;
+    const nextIdx = (cur + delta + channels.length) % channels.length;
+    handlePlay(channels[nextIdx]);
+  };
+
   return (
-    <div className="min-h-screen bg-[#050505] text-[#e5e5e5] pt-16 pb-24 md:pl-[100px] lg:pl-[120px] font-sans selection:bg-red-500/30">
+    <>
       <Head>
         <title>Live TV - Cineverse</title>
       </Head>
 
-      {/* Subtle Background Glow */}
-      <div className="fixed top-0 left-0 w-full h-[50vh] bg-gradient-to-b from-[#151520] to-transparent opacity-50 pointer-events-none z-0"></div>
+      {/* Matches exact Movies & Anime page container, spacing, and typography */}
+      <div className="container mx-auto px-6 md:pl-[110px] lg:pl-[130px] lg:pr-12 py-12 min-h-screen">
+        {/* Header Row + Horizontal Category Pills (exact Movies page pattern) */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-8">
+          <h1 className="text-3xl lg:text-4xl font-bold tracking-tight text-white shrink-0">
+            Live TV
+          </h1>
 
-      <div className="container mx-auto px-4 md:px-8 relative z-10 max-w-[1600px] mt-6">
-
-        {/* Header Section */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-8 lg:mb-12">
-          <div>
-            <h1 className="text-4xl md:text-5xl font-black text-white flex items-center gap-4 tracking-tight">
-              Live TV <span className="flex items-center gap-2 text-red-500 text-sm font-bold uppercase tracking-widest bg-red-500/10 px-3 py-1.5 rounded-full border border-red-500/20"><div className="w-2 h-2 bg-red-500 rounded-full animate-pulse"></div> Live</span>
-            </h1>
-            <p className="text-[#a0a0a0] mt-3 font-medium text-lg max-w-2xl">Broadcasts from around the globe. News, sports, entertainment, and more, streaming instantly.</p>
+          <div className="flex overflow-x-auto gap-3 pb-2 hide-scrollbar">
+            {CATEGORIES.map((c) => (
+              <button
+                key={c.id}
+                onClick={() => setCategory(c.id)}
+                className={`px-5 py-2 rounded-full whitespace-nowrap font-medium transition-all ${
+                  category === c.id
+                    ? 'bg-white text-black'
+                    : 'bg-white/10 text-gray-300 hover:bg-white/20 hover:text-white'
+                }`}
+              >
+                {c.name}
+              </button>
+            ))}
           </div>
+        </div>
 
-          <div className="flex items-center bg-[#111111] border border-white/5 rounded-full px-4 py-2 hover:border-white/20 hover:bg-[#151515] transition-all w-full md:w-auto focus-within:border-gray-400 focus-within:bg-[#151515]">
-            <Search className="text-gray-400" size={18} />
+        {/* Clean Secondary Filter Row: Search + Region + Language */}
+        <div className="flex flex-wrap items-center gap-3 mb-10">
+          <div className="flex items-center bg-[#16181f] border border-white/10 focus-within:border-white/30 rounded-full px-4 py-2 w-full sm:w-72 transition-colors">
+            <Search size={15} className="text-gray-400 shrink-0" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="bg-transparent border-none text-white outline-none w-full md:w-64 py-2 px-3 font-medium placeholder-gray-600 text-sm"
-              placeholder="Search channels, networks..."
+              placeholder="Search live channels..."
+              className="bg-transparent border-none outline-none text-sm text-white placeholder-gray-500 px-2.5 w-full"
             />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch('')}
+                className="text-gray-500 hover:text-white"
+              >
+                <X size={14} />
+              </button>
+            )}
           </div>
+
+          <select
+            value={region}
+            onChange={(e) => setRegion(e.target.value)}
+            className="bg-[#16181f] border border-white/10 text-gray-200 rounded-full px-4 py-2 text-sm font-medium outline-none focus:border-white/30 cursor-pointer"
+          >
+            {REGIONS.map((r) => (
+              <option key={r.code} value={r.code} className="bg-[#16181f]">
+                {r.name}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={language}
+            onChange={(e) => setLanguage(e.target.value)}
+            className="bg-[#16181f] border border-white/10 text-gray-200 rounded-full px-4 py-2 text-sm font-medium outline-none focus:border-white/30 cursor-pointer"
+          >
+            {LANGUAGES.map((l) => (
+              <option key={l.code} value={l.code} className="bg-[#16181f]">
+                {l.name}
+              </option>
+            ))}
+          </select>
         </div>
 
-        {/* Active Player Theater Mode */}
+        {/* Inline Live Player (appears cleanly above the grid when playing) */}
         <AnimatePresence>
           {activeChannel && (
             <motion.div
-              initial={{ opacity: 0, y: -20, height: 0 }}
-              animate={{ opacity: 1, y: 0, height: 'auto' }}
-              exit={{ opacity: 0, y: -20, height: 0 }}
-              className="w-full mb-12 origin-top overflow-hidden"
+              initial={{ opacity: 0, y: -12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -12 }}
+              className="mb-12 bg-[#16181f] border border-white/10 rounded-xl overflow-hidden shadow-2xl"
             >
-              <div className="bg-[#0a0a0ca1] backdrop-blur-3xl border border-white/10 rounded-2xl overflow-hidden shadow-2xl flex flex-col lg:flex-row">
-
-                {/* Video Player Area */}
-                <div className="w-full lg:w-[70%] bg-[#000] relative aspect-video flex-shrink-0">
-                  {playerError ? (
-                    <div className="absolute inset-0 flex flex-col items-center justify-center text-red-500 bg-black/80 backdrop-blur-md p-8 text-center">
-                      <AlertCircle size={56} className="mb-4 text-red-500" />
-                      <h3 className="text-2xl font-bold mb-2 text-white">Playback Error</h3>
-                      <p className="text-gray-400 max-w-sm mb-6 text-sm">This stream is currently offline, geo-blocked, or experiencing technical difficulties.</p>
-                      <button onClick={() => setPlayerError(false)} className="px-6 py-2.5 bg-white/10 hover:bg-white/20 text-white rounded-lg font-semibold transition-colors text-sm">Try Again</button>
+              <div className="relative w-full aspect-video bg-black">
+                {playerError ? (
+                  <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0f1014] p-6 text-center">
+                    <AlertCircle size={40} className="text-red-400 mb-3" />
+                    <h3 className="text-lg font-bold text-white mb-1">Stream Unavailable</h3>
+                    <p className="text-sm text-gray-400 mb-5">
+                      {activeChannel.name} is offline or geo-restricted right now.
+                    </p>
+                    <div className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => setPlayerError(false)}
+                        className="px-5 py-2 rounded-full bg-white text-black text-sm font-semibold hover:bg-gray-200 transition-colors"
+                      >
+                        Retry
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => stepChannel(1)}
+                        className="px-5 py-2 rounded-full bg-white/10 text-white text-sm font-semibold hover:bg-white/20 transition-colors"
+                      >
+                        Next Channel
+                      </button>
                     </div>
-                  ) : (
-                    <HlsPlayer
-                      src={`/api/proxy?url=${encodeURIComponent(activeChannel.url)}`}
-                      poster={activeChannel.logo}
-                      autoPlay={true}
-                      isLive={true}
-                      onError={() => setPlayerError(true)}
+                  </div>
+                ) : (
+                  <HlsPlayer
+                    src={`/api/proxy?url=${encodeURIComponent(activeChannel.url)}`}
+                    poster={activeChannel.logo}
+                    autoPlay={true}
+                    isLive={true}
+                    onError={() => setPlayerError(true)}
+                  />
+                )}
+              </div>
+
+              <div className="px-5 py-4 flex flex-wrap items-center justify-between gap-4 border-t border-white/10">
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <div className="w-12 h-9 rounded-lg bg-black/50 border border-white/10 p-1 flex items-center justify-center shrink-0">
+                    <Image
+                      src={activeChannel.logo}
+                      alt={activeChannel.name}
+                      width={48}
+                      height={36}
+                      onError={(e) => handleLogoError(e, activeChannel.name)}
+                      className="w-full h-full object-contain"
+                      unoptimized
                     />
-                  )}
+                  </div>
+                  <div className="min-w-0">
+                    <h2 className="text-base font-bold text-white truncate">{activeChannel.name}</h2>
+                    <div className="flex items-center gap-2 text-xs text-gray-400">
+                      <span className="inline-flex items-center gap-1 text-red-400 font-semibold">
+                        <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" />
+                        Live
+                      </span>
+                      <span>•</span>
+                      <span>{activeChannel.category || 'General'}</span>
+                      <span>•</span>
+                      <span className="uppercase">{activeChannel.country || 'INT'}</span>
+                    </div>
+                  </div>
                 </div>
 
+                <div className="flex items-center gap-2 ml-auto">
+                  <button
+                    type="button"
+                    onClick={(e) => toggleFavorite(e, activeChannel)}
+                    className={`p-2 rounded-full border transition-colors ${
+                      isFavorite(activeChannel)
+                        ? 'bg-white text-black border-white'
+                        : 'bg-white/10 text-gray-300 border-white/10 hover:bg-white/20'
+                    }`}
+                    title="Save channel"
+                  >
+                    <Star size={16} fill={isFavorite(activeChannel) ? 'currentColor' : 'none'} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => stepChannel(-1)}
+                    className="p-2 rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors"
+                    title="Previous Channel"
+                  >
+                    <ChevronLeft size={16} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => stepChannel(1)}
+                    className="p-2 rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors"
+                    title="Next Channel"
+                  >
+                    <ChevronRight size={16} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveChannel(null)}
+                    className="p-2 rounded-full bg-white/10 hover:bg-white/20 text-gray-300 hover:text-white transition-colors"
+                    title="Close Player"
+                  >
+                    <X size={16} />
+                  </button>
+                </div>
               </div>
             </motion.div>
           )}
         </AnimatePresence>
 
-        {/* Region Filters */}
-        <div className={`transition-all duration-500 ${activeChannel ? 'opacity-50 hover:opacity-100' : 'opacity-100'}`}>
-          <div className="flex overflow-x-auto gap-2 sm:gap-3 pb-4 mb-4 hide-scrollbar scroll-smooth">
-            {REGIONS.map((r) => (
-              <button
-                key={r.code}
-                onClick={() => setRegion(r.code)}
-                className={`px-5 py-2.5 rounded-full whitespace-nowrap text-sm font-semibold transition-all border ${region === r.code
-                  ? 'bg-white text-black border-transparent shadow-[0_4px_14px_rgba(255,255,255,0.25)]'
-                  : 'bg-[#111111] text-gray-400 border-white/5 hover:bg-[#1a1a1a] hover:text-white'
-                  }`}
+        {/* Channel Card Grid (matches Movies & Anime 5-column spacing & hover style) */}
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6 gap-y-10"
+        >
+          {channels.map((channel, index) => {
+            const isPlaying =
+              activeChannel?.id === channel.id && activeChannel?.url === channel.url;
+            const fav = isFavorite(channel);
+            return (
+              <motion.div
+                key={`${channel.id}-${index}`}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.35, delay: (index % 10) * 0.03 }}
+                whileHover={{ y: -5 }}
+                onClick={() => handlePlay(channel)}
+                className={`group cursor-pointer rounded-xl overflow-hidden bg-[#16181f] border transition-all duration-300 ${
+                  isPlaying
+                    ? 'border-white shadow-lg'
+                    : 'border-white/5 hover:border-white/25'
+                }`}
               >
-                {r.name}
-              </button>
-            ))}
+                <div className="relative w-full aspect-video bg-[#0f1014] flex items-center justify-center p-5">
+                  <Image
+                    src={channel.logo}
+                    alt={channel.name}
+                    width={200}
+                    height={112}
+                    onError={(e) => handleLogoError(e, channel.name)}
+                    className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
+                    unoptimized
+                  />
+
+                  <button
+                    type="button"
+                    onClick={(e) => toggleFavorite(e, channel)}
+                    className={`absolute top-2.5 right-2.5 p-1.5 rounded-full backdrop-blur-sm transition-all ${
+                      fav
+                        ? 'bg-white text-black opacity-100'
+                        : 'bg-black/60 text-gray-300 opacity-0 group-hover:opacity-100 hover:text-white'
+                    }`}
+                    aria-label="Favorite channel"
+                  >
+                    <Star size={12} fill={fav ? 'currentColor' : 'none'} />
+                  </button>
+
+                  <div className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                    <div className="w-11 h-11 rounded-full bg-white text-black flex items-center justify-center shadow-lg">
+                      <Play size={16} fill="currentColor" className="ml-0.5" />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="p-3.5">
+                  <h3 className="text-white font-semibold text-sm truncate">{channel.name}</h3>
+                  <div className="flex items-center justify-between text-xs text-gray-400 mt-1">
+                    <span className="truncate">{channel.category || 'General'}</span>
+                    <span className="uppercase font-medium text-gray-300 shrink-0 ml-2">
+                      {channel.country || 'INT'}
+                    </span>
+                  </div>
+                </div>
+              </motion.div>
+            );
+          })}
+        </motion.div>
+
+        {!loading && channels.length === 0 && (
+          <div className="text-center text-gray-400 py-20 text-lg font-medium">
+            No live channels match your filters.
           </div>
+        )}
 
-          {/* Grid Layout */}
-          {!channels.length && !loading ? (
-            <div className="py-24 text-center flex flex-col items-center">
-              <div className="w-20 h-20 bg-white/5 rounded-full flex items-center justify-center mb-6 border border-white/5">
-                <Radio size={32} className="text-gray-500" />
-              </div>
-              <h3 className="text-xl font-bold text-white mb-2">No channels found</h3>
-              <p className="text-gray-500 text-sm max-w-md mx-auto">Try adjusting your region filter or search term to discover more channels.</p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-x-4 gap-y-8 mt-6">
-              {channels.map((channel, idx) => (
-                <motion.div
-                  initial={{ opacity: 0, y: 15 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: (idx % 12) * 0.04 }}
-                  key={channel.id}
-                  onClick={() => handlePlayChannel(channel)}
-                  className="group cursor-pointer flex flex-col"
-                >
-                  <div className="w-full aspect-video bg-[#111111] border border-white/5 rounded-xl overflow-hidden relative mb-3 group-hover:border-white/20 transition-all duration-300 shadow-sm group-hover:shadow-[0_8px_24px_rgba(0,0,0,0.5)] flex items-center justify-center p-6">
-                    <Image
-                      src={channel.logo}
-                      onError={({ target }) => {
-                        if (!target.src.includes('ui-avatars')) {
-                          target.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(channel.name || 'TV')}&background=random&color=fff&size=256&font-size=0.4`;
-                        } else {
-                          target.src = "https://upload.wikimedia.org/wikipedia/commons/4/41/Television_icon.png";
-                        }
-                      }}
-                      alt={channel.name}
-                      className="w-full h-full object-contain filter drop-shadow-lg opacity-80 group-hover:opacity-100 group-hover:scale-105 transition-all duration-500"
-                      width={200}
-                      height={112}
-                      unoptimized // External dynamic logos
-                    />
+        {loading && (
+          <div className="flex justify-center my-12">
+            <div className="w-10 h-10 border-4 border-white/20 border-t-white rounded-full animate-spin"></div>
+          </div>
+        )}
 
-                    {/* Play Overlay */}
-                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center backdrop-blur-[2px] transition-all duration-300">
-                      <div className="w-12 h-12 bg-white rounded-full flex items-center justify-center text-black shadow-xl translate-y-4 group-hover:translate-y-0 transition-transform duration-300 ease-out">
-                        <Play fill="currentColor" className="w-5 h-5 ml-1" />
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-col px-1">
-                    <h3 className="text-[#f0f0f0] group-hover:text-white font-semibold text-sm leading-tight line-clamp-1 truncate transition-colors">{channel.name}</h3>
-                    <div className="flex items-center justify-between mt-1.5">
-                      <span className="text-[11px] text-gray-500 font-medium uppercase tracking-wider truncate mr-2">{channel.category || 'General'}</span>
-                      <span className="text-[10px] text-gray-400 bg-white/5 px-1.5 py-0.5 rounded uppercase">{channel.country}</span>
-                    </div>
-                  </div>
-                </motion.div>
-              ))}
-            </div>
-          )}
-
-          {loading && (
-            <div className="flex justify-center py-12">
-              <div className="w-8 h-8 border-2 border-white/20 border-t-white rounded-full animate-spin"></div>
-            </div>
-          )}
-
-          {hasMore && !loading && channels.length > 0 && (
-            <div className="flex justify-center mt-12 mb-8">
-              <button
-                onClick={loadMore}
-                className="px-6 py-2.5 bg-[#111] hover:bg-white text-gray-300 hover:text-black font-semibold rounded-full transition-all border border-white/10 hover:border-white shadow-sm text-sm"
-              >
-                Load More Channels
-              </button>
-            </div>
-          )}
-        </div>
+        {hasMore && channels.length > 0 && (
+          <div className="flex justify-center mt-12 mb-8">
+            <button
+              onClick={loadMore}
+              disabled={loading}
+              className="btn-primary px-10 py-3 disabled:opacity-50 text-white border border-white/20 rounded-md"
+            >
+              {loading ? 'Loading...' : 'Load More'}
+            </button>
+          </div>
+        )}
       </div>
-    </div>
+    </>
   );
 }
-
-

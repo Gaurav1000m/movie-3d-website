@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Hls from 'hls.js';
-import { Maximize, Minimize, RotateCcw, Smartphone } from 'lucide-react';
+import { Maximize, Minimize, Smartphone } from 'lucide-react';
 
 export default function HlsPlayer({ src, poster, autoPlay = true, className = "", onError, isLive = true }) {
   const videoRef = useRef(null);

@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { Play, Plus, Check } from 'lucide-react';
-import { getTrendingMovies } from '@/services/tmdb';
+import { Play } from 'lucide-react';
+import { getTrendingMovies, getMediaLogo } from '@/services/tmdb';
 import { Swiper, SwiperSlide } from 'swiper/react';
 import { Autoplay, Pagination, Navigation } from 'swiper/modules';
 import 'swiper/css';
@@ -27,74 +27,9 @@ const getGenreNames = (ids) => {
   return ids.map(id => GENRE_MAP[id]).filter(Boolean).slice(0, 3).join(', ');
 };
 
-function HeroWatchlistBtn({ movie }) {
-  const [inWatchlist, setInWatchlist] = useState(false);
-
-  // Sync state with localStorage whenever movie changes or storage event occurs
-  useEffect(() => {
-    if (typeof window === 'undefined' || !movie?.id) return;
-
-    const checkWatchlist = () => {
-      const saved = localStorage.getItem('premium_ott_mylist');
-      let isMovieInWatchlist = false;
-      if (saved) {
-        try {
-          const parsed = JSON.parse(saved);
-          isMovieInWatchlist = parsed.some(item => item.id === movie.id);
-        } catch (e) {
-          console.error("Failed to parse watchlist from localStorage", e);
-        }
-      }
-
-      // Use timeout to avoid sync setState in effect warning
-      setTimeout(() => {
-        setInWatchlist(isMovieInWatchlist);
-      }, 0);
-    };
-
-    checkWatchlist(); // Initial check when movie changes
-
-    // Listen for changes to localStorage from other tabs/windows
-    const handleStorageChange = (event) => {
-      if (event.key === 'premium_ott_mylist') {
-        checkWatchlist();
-      }
-    };
-    window.addEventListener('storage', handleStorageChange);
-    return () => window.removeEventListener('storage', handleStorageChange);
-  }, [movie]); // Dependency on movie ensures re-check when movie prop changes
-
-  const toggleWatchlist = () => {
-    const saved = localStorage.getItem('premium_ott_mylist');
-    let parsed = [];
-    try { parsed = saved ? JSON.parse(saved) : []; } catch { }
-
-    if (inWatchlist) {
-      parsed = parsed.filter(item => item.id !== movie.id);
-      setInWatchlist(false);
-    } else {
-      parsed.unshift(movie);
-      setInWatchlist(true);
-    }
-    localStorage.setItem('premium_ott_mylist', JSON.stringify(parsed));
-  };
-
-  return (
-    <button
-      onClick={toggleWatchlist}
-      className={`flex items-center justify-center gap-2 px-6 sm:px-8 py-3.5 border transition-all duration-300 rounded-md font-bold tracking-wide backdrop-blur-md ${inWatchlist
-        ? 'bg-white/20 border-white/40 text-white'
-        : 'bg-white/5 border-white/20 hover:border-white/40 hover:bg-white/10 text-white'
-        }`}
-    >
-      {inWatchlist ? <Check size={20} /> : <Plus size={20} />}
-      <span className="hidden sm:inline uppercase">{inWatchlist ? 'Saved' : 'My List'}</span>
-    </button>
-  );
-}
-
 export default function HeroSlider({ initialData }) {
   const [movies, setMovies] = useState(initialData || []);
+  const [logos, setLogos] = useState({});
   const [isMobile, setIsMobile] = useState(false);
 
   useEffect(() => {
@@ -114,6 +49,29 @@ export default function HeroSlider({ initialData }) {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    if (!movies || movies.length === 0) return;
+    let cancelled = false;
+    const loadLogos = async () => {
+      const entries = await Promise.all(
+        movies.map(async (m) => {
+          const mediaType = m.media_type || (m.title ? 'movie' : 'tv');
+          const logoPath = await getMediaLogo(mediaType, m.id);
+          return [m.id, logoPath];
+        })
+      );
+      if (!cancelled) {
+        const map = {};
+        for (const [id, path] of entries) {
+          if (path) map[id] = path;
+        }
+        setLogos(map);
+      }
+    };
+    loadLogos();
+    return () => { cancelled = true; };
+  }, [movies]);
 
   if (!movies || movies.length === 0) {
     return <div className="w-full h-[60vh] md:h-[85vh] bg-[#0f1014] animate-pulse"></div>;
@@ -177,9 +135,22 @@ export default function HeroSlider({ initialData }) {
                   )}
 
                   <div className="flex flex-col gap-4 max-w-full md:max-w-[700px]">
-                    <h1 className="text-4xl sm:text-5xl lg:text-6xl xl:text-[4.8rem] font-black text-white leading-[1.1] tracking-tighter drop-shadow-2xl">
-                      {title}
-                    </h1>
+                    {logos[movie.id] ? (
+                      <div className="relative mb-1">
+                        <Image
+                          src={`https://image.tmdb.org/t/p/w500${logos[movie.id]}`}
+                          alt={title}
+                          width={420}
+                          height={150}
+                          className="max-h-[85px] sm:max-h-[115px] md:max-h-[145px] w-auto object-contain object-left drop-shadow-[0_10px_25px_rgba(0,0,0,0.85)]"
+                          priority={index < 2}
+                        />
+                      </div>
+                    ) : (
+                      <h1 className="text-4xl sm:text-5xl lg:text-6xl xl:text-[4.8rem] font-black text-white leading-[1.1] tracking-tighter drop-shadow-2xl">
+                        {title}
+                      </h1>
+                    )}
 
                     <div className="flex flex-wrap items-center gap-3 text-sm md:text-base text-gray-300 font-bold uppercase tracking-wide">
                       <span className={`px-2 py-0.5 rounded text-xs font-black shadow-lg ${parseFloat(rating) >= 7 ? 'bg-green-500 text-white' : 'bg-white/10 text-white'}`}>
@@ -203,8 +174,6 @@ export default function HeroSlider({ initialData }) {
                         <Play className="w-5 h-5 fill-black" />
                         <span>WATCH NOW</span>
                       </Link>
-
-                      <HeroWatchlistBtn movie={movie} />
                     </div>
                   </div>
                 </div>

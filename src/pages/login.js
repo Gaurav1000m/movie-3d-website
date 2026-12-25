@@ -21,7 +21,7 @@ export default function Login() {
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
-      if (user) router.push('/myspace');
+      if (user) router.push('/');
     });
 
     return () => unsubscribe();
