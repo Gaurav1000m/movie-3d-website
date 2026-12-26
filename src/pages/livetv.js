@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Play, AlertCircle, Search, X, ChevronLeft, ChevronRight, Star } from 'lucide-react';
+import { Play, AlertCircle, Search, X, ChevronLeft, ChevronRight, Star, Plus } from 'lucide-react';
 import HlsPlayer from '../components/HlsPlayer';
 
 const CATEGORIES = [
@@ -62,23 +62,110 @@ export default function LiveTV() {
   const [category, setCategory] = useState('all');
   const [region, setRegion] = useState('all');
   const [language, setLanguage] = useState('all');
+  const [source, setSource] = useState('all');
+  const [sources, setSources] = useState([]);
+  const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
   const [search, setSearch] = useState('');
   const [activeChannel, setActiveChannel] = useState(null);
+  const [activeStreamIdx, setActiveStreamIdx] = useState(0);
+  const [fallbackToast, setFallbackToast] = useState('');
   const [playerError, setPlayerError] = useState(false);
+  const [loadError, setLoadError] = useState('');
   const [favorites, setFavorites] = useState([]);
+  const [customModalOpen, setCustomModalOpen] = useState(false);
+  const [customUrl, setCustomUrl] = useState('');
+  const [xtreamHost, setXtreamHost] = useState('');
+  const [xtreamUser, setXtreamUser] = useState('');
+  const [xtreamPass, setXtreamPass] = useState('');
+  const [customChannels, setCustomChannels] = useState([]);
+  const [customLoading, setCustomLoading] = useState(false);
+  const [customError, setCustomError] = useState('');
+  const [showCustom, setShowCustom] = useState(false);
   const loadingRef = useRef(false);
 
+  // Restore saved favorites & browser-only custom playlist
   useEffect(() => {
     const timer = setTimeout(() => {
       try {
         const saved = JSON.parse(localStorage.getItem('cineverse_fav_channels') || '[]');
         if (Array.isArray(saved)) setFavorites(saved);
+        const savedCustom = JSON.parse(localStorage.getItem('cineverse_custom_channels') || '[]');
+        if (Array.isArray(savedCustom)) setCustomChannels(savedCustom);
       } catch {
         // ignore
       }
     }, 0);
     return () => clearTimeout(timer);
   }, []);
+
+  const parseM3uText = (text) => {
+    const lines = text.split('\n');
+    const list = [];
+    let attrs = {};
+    let name = '';
+    for (const raw of lines) {
+      const line = raw.trim();
+      if (line.startsWith('#EXTINF')) {
+        const parts = line.match(/([a-zA-Z0-9_-]+)="([^"]*)"/g);
+        attrs = {};
+        if (parts) {
+          parts.forEach((p) => {
+            const idx = p.indexOf('=');
+            if (idx !== -1) attrs[p.slice(0, idx)] = p.slice(idx + 1).replace(/^"|"$/g, '');
+          });
+        }
+        const comma = line.lastIndexOf(',');
+        name = comma !== -1 ? line.slice(comma + 1).trim() : 'Channel';
+      } else if (line && !line.startsWith('#') && (line.startsWith('http://') || line.startsWith('https://'))) {
+        list.push({
+          id: `custom-${list.length}`,
+          name: name || `Channel ${list.length + 1}`,
+          logo:
+            attrs['tvg-logo'] ||
+            `https://ui-avatars.com/api/?name=${encodeURIComponent(name || 'TV')}&background=16181f&color=ffffff&size=256&bold=true`,
+          category: attrs['group-title'] || 'Custom',
+          country: attrs['tvg-country'] || 'EXT',
+          url: line,
+        });
+        attrs = {};
+        name = '';
+      }
+    }
+    return list;
+  };
+
+  const handleAddCustomPlaylist = async (e) => {
+    e.preventDefault();
+    setCustomError('');
+    let targetUrl = customUrl.trim();
+    if (!targetUrl && xtreamHost.trim() && xtreamUser.trim() && xtreamPass.trim()) {
+      const cleanHost = xtreamHost.trim().replace(/^h\s+ttp/i, 'http').replace(/\/+$/, '');
+      targetUrl = `${cleanHost}/get.php?username=${encodeURIComponent(xtreamUser.trim())}&password=${encodeURIComponent(xtreamPass.trim())}&type=m3u_plus`;
+    }
+    if (!targetUrl) {
+      setCustomError('Enter an M3U playlist URL or Xtream Codes host, username & password.');
+      return;
+    }
+
+    setCustomLoading(true);
+    try {
+      const res = await fetch(`/api/proxy?url=${encodeURIComponent(targetUrl)}`);
+      if (!res.ok) throw new Error(`Playlist returned HTTP ${res.status} (offline, expired, or blocked)`);
+      const text = await res.text();
+      const parsed = parseM3uText(text);
+      if (parsed.length === 0) {
+        throw new Error('No playable streams found in this playlist.');
+      }
+      setCustomChannels(parsed);
+      localStorage.setItem('cineverse_custom_channels', JSON.stringify(parsed.slice(0, 500)));
+      setShowCustom(true);
+      setCustomModalOpen(false);
+    } catch (err) {
+      setCustomError(err.message || 'Failed to load custom playlist.');
+    } finally {
+      setCustomLoading(false);
+    }
+  };
 
   useEffect(() => {
     if (router.isReady && router.query.channel) {
@@ -108,10 +195,11 @@ export default function LiveTV() {
     Boolean(ch && favorites.some((c) => c.id === ch.id && c.url === ch.url));
 
   const fetchChannels = useCallback(
-    async (pageNum, cat, reg, lang, q) => {
+    async (pageNum, cat, reg, lang, src, q) => {
       if (loadingRef.current && pageNum !== 1) return;
       loadingRef.current = true;
       setLoading(true);
+      setLoadError('');
       try {
         const params = new URLSearchParams({
           page: String(pageNum),
@@ -119,11 +207,16 @@ export default function LiveTV() {
           category: cat,
           country: reg,
           language: lang,
+          source: src,
           search: q,
         });
         const res = await fetch(`/api/channels?${params.toString()}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         const results = data.results || [];
+        if (Array.isArray(data.sources) && data.sources.length > 0) {
+          setSources(data.sources);
+        }
         if (pageNum === 1) {
           setChannels(results);
         } else {
@@ -132,6 +225,7 @@ export default function LiveTV() {
         setHasMore(pageNum < (data.total_pages || 1));
       } catch (err) {
         console.error('Failed to fetch channels:', err);
+        setLoadError('Could not load channels right now. Tap Retry to try again.');
       } finally {
         setLoading(false);
         loadingRef.current = false;
@@ -143,22 +237,55 @@ export default function LiveTV() {
   useEffect(() => {
     const timer = setTimeout(() => {
       setPage(1);
-      fetchChannels(1, category, region, language, search);
+      fetchChannels(1, category, region, language, source, search);
     }, 300);
     return () => clearTimeout(timer);
-  }, [category, region, language, search, fetchChannels]);
+  }, [category, region, language, source, search, fetchChannels]);
 
   const loadMore = () => {
     if (!hasMore || loading) return;
     const next = page + 1;
     setPage(next);
-    fetchChannels(next, category, region, language, search);
+    fetchChannels(next, category, region, language, source, search);
   };
 
   const handlePlay = (ch) => {
     setActiveChannel(ch);
+    setActiveStreamIdx(0);
+    setFallbackToast('');
     setPlayerError(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const getChannelStreams = (ch) => {
+    if (!ch) return [];
+    return Array.isArray(ch.urls) && ch.urls.length > 0 ? ch.urls : [ch.url];
+  };
+
+  const handleStreamError = () => {
+    const streams = getChannelStreams(activeChannel);
+    if (activeStreamIdx + 1 < streams.length) {
+      const nextIdx = activeStreamIdx + 1;
+      setFallbackToast(`Stream ${activeStreamIdx + 1} unavailable — switching to Stream ${nextIdx + 1}/${streams.length}...`);
+      setActiveStreamIdx(nextIdx);
+      setPlayerError(false);
+    } else {
+      setFallbackToast('');
+      setPlayerError(true);
+    }
+  };
+
+  useEffect(() => {
+    if (!fallbackToast) return;
+    const t = setTimeout(() => setFallbackToast(''), 4000);
+    return () => clearTimeout(t);
+  }, [fallbackToast]);
+
+  const switchNextBackupStream = () => {
+    const streams = getChannelStreams(activeChannel);
+    if (streams.length <= 1) return;
+    setActiveStreamIdx((prev) => (prev + 1) % streams.length);
+    setPlayerError(false);
   };
 
   const activeIdx = activeChannel
@@ -187,12 +314,31 @@ export default function LiveTV() {
           </h1>
 
           <div className="flex overflow-x-auto gap-3 pb-2 hide-scrollbar">
+            <button
+              type="button"
+              onClick={() => {
+                setShowCustom(false);
+                setShowFavoritesOnly((v) => !v);
+              }}
+              className={`inline-flex items-center gap-1.5 px-5 py-2 rounded-full whitespace-nowrap font-medium transition-all ${
+                showFavoritesOnly
+                  ? 'bg-white text-black'
+                  : 'bg-white/10 text-gray-300 hover:bg-white/20 hover:text-white'
+              }`}
+            >
+              <Star size={14} fill={showFavoritesOnly ? 'currentColor' : 'none'} />
+              Favorites {favorites.length > 0 ? `(${favorites.length})` : ''}
+            </button>
             {CATEGORIES.map((c) => (
               <button
                 key={c.id}
-                onClick={() => setCategory(c.id)}
+                onClick={() => {
+                  setShowFavoritesOnly(false);
+                  setShowCustom(false);
+                  setCategory(c.id);
+                }}
                 className={`px-5 py-2 rounded-full whitespace-nowrap font-medium transition-all ${
-                  category === c.id
+                  !showFavoritesOnly && !showCustom && category === c.id
                     ? 'bg-white text-black'
                     : 'bg-white/10 text-gray-300 hover:bg-white/20 hover:text-white'
                 }`}
@@ -203,9 +349,9 @@ export default function LiveTV() {
           </div>
         </div>
 
-        {/* Clean Secondary Filter Row: Search + Region + Language */}
+        {/* Clean Secondary Filter Row: Box-shaped Search + Region + Language */}
         <div className="flex flex-wrap items-center gap-3 mb-10">
-          <div className="flex items-center bg-[#16181f] border border-white/10 focus-within:border-white/30 rounded-full px-4 py-2 w-full sm:w-72 transition-colors">
+          <div className="flex items-center bg-[#16181f] border border-white/10 focus-within:border-white/30 rounded-lg px-4 py-2.5 w-full sm:w-80 transition-colors">
             <Search size={15} className="text-gray-400 shrink-0" />
             <input
               type="text"
@@ -228,7 +374,7 @@ export default function LiveTV() {
           <select
             value={region}
             onChange={(e) => setRegion(e.target.value)}
-            className="bg-[#16181f] border border-white/10 text-gray-200 rounded-full px-4 py-2 text-sm font-medium outline-none focus:border-white/30 cursor-pointer"
+            className="bg-[#16181f] border border-white/10 text-gray-200 rounded-lg px-4 py-2.5 text-sm font-medium outline-none focus:border-white/30 cursor-pointer"
           >
             {REGIONS.map((r) => (
               <option key={r.code} value={r.code} className="bg-[#16181f]">
@@ -240,7 +386,7 @@ export default function LiveTV() {
           <select
             value={language}
             onChange={(e) => setLanguage(e.target.value)}
-            className="bg-[#16181f] border border-white/10 text-gray-200 rounded-full px-4 py-2 text-sm font-medium outline-none focus:border-white/30 cursor-pointer"
+            className="bg-[#16181f] border border-white/10 text-gray-200 rounded-lg px-4 py-2.5 text-sm font-medium outline-none focus:border-white/30 cursor-pointer"
           >
             {LANGUAGES.map((l) => (
               <option key={l.code} value={l.code} className="bg-[#16181f]">
@@ -248,7 +394,62 @@ export default function LiveTV() {
               </option>
             ))}
           </select>
+
+          <select
+            value={source}
+            onChange={(e) => {
+              setShowFavoritesOnly(false);
+              setShowCustom(false);
+              setSource(e.target.value);
+            }}
+            className="bg-[#16181f] border border-white/10 text-gray-200 rounded-lg px-4 py-2.5 text-sm font-medium outline-none focus:border-white/30 cursor-pointer"
+          >
+            <option value="all" className="bg-[#16181f]">
+              All Playlists
+            </option>
+            {sources.map((s) => (
+              <option key={s.id} value={s.id} className="bg-[#16181f]">
+                {s.name} ({s.count})
+              </option>
+            ))}
+          </select>
+
+          <button
+            type="button"
+            onClick={() => setCustomModalOpen(true)}
+            className="inline-flex items-center gap-1.5 bg-white/10 hover:bg-white/20 border border-white/15 text-white rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors"
+          >
+            <Plus size={15} />
+            Add M3U / Xtream
+          </button>
+
+          {customChannels.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowCustom((v) => !v)}
+              className={`rounded-lg px-4 py-2.5 text-sm font-semibold border transition-colors ${
+                showCustom
+                  ? 'bg-white text-black border-white'
+                  : 'bg-[#16181f] text-gray-200 border-white/10 hover:bg-white/10'
+              }`}
+            >
+              My Playlist ({customChannels.length})
+            </button>
+          )}
         </div>
+
+        {loadError && (
+          <div className="mb-8 bg-red-500/10 border border-red-500/25 rounded-lg p-4 flex items-center justify-between gap-3 text-sm text-red-200">
+            <span>{loadError}</span>
+            <button
+              type="button"
+              onClick={() => fetchChannels(1, category, region, language, source, search)}
+              className="px-4 py-1.5 rounded-lg bg-white text-black font-semibold text-xs shrink-0"
+            >
+              Retry
+            </button>
+          </div>
+        )}
 
         {/* Inline Live Player (appears cleanly above the grid when playing) */}
         <AnimatePresence>
@@ -285,13 +486,22 @@ export default function LiveTV() {
                     </div>
                   </div>
                 ) : (
-                  <HlsPlayer
-                    src={`/api/proxy?url=${encodeURIComponent(activeChannel.url)}`}
-                    poster={activeChannel.logo}
-                    autoPlay={true}
-                    isLive={true}
-                    onError={() => setPlayerError(true)}
-                  />
+                  <>
+                    {fallbackToast && (
+                      <div className="absolute top-3 left-3 right-3 sm:right-auto z-30 px-3.5 py-2 rounded-lg bg-black/80 backdrop-blur-md border border-white/15 text-xs font-semibold text-white shadow-lg">
+                        {fallbackToast}
+                      </div>
+                    )}
+                    <HlsPlayer
+                      key={`${activeChannel.id}-${activeStreamIdx}`}
+                      src={`/api/proxy?url=${encodeURIComponent(getChannelStreams(activeChannel)[activeStreamIdx] || activeChannel.url)}`}
+                      poster={activeChannel.logo}
+                      autoPlay={true}
+                      isLive={true}
+                      hasBackup={activeStreamIdx + 1 < getChannelStreams(activeChannel).length}
+                      onError={handleStreamError}
+                    />
+                  </>
                 )}
               </div>
 
@@ -323,6 +533,16 @@ export default function LiveTV() {
                 </div>
 
                 <div className="flex items-center gap-2 ml-auto">
+                  {getChannelStreams(activeChannel).length > 1 && (
+                    <button
+                      type="button"
+                      onClick={switchNextBackupStream}
+                      className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/10 text-xs font-semibold text-white transition-colors"
+                      title="Try alternate stream for this channel"
+                    >
+                      Stream {activeStreamIdx + 1}/{getChannelStreams(activeChannel).length}
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={(e) => toggleFavorite(e, activeChannel)}
@@ -371,7 +591,7 @@ export default function LiveTV() {
           animate={{ opacity: 1 }}
           className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6 gap-y-10"
         >
-          {channels.map((channel, index) => {
+          {(showFavoritesOnly ? favorites : showCustom ? customChannels : channels).map((channel, index) => {
             const isPlaying =
               activeChannel?.id === channel.id && activeChannel?.url === channel.url;
             const fav = isFavorite(channel);
@@ -446,7 +666,7 @@ export default function LiveTV() {
           </div>
         )}
 
-        {hasMore && channels.length > 0 && (
+        {hasMore && !showCustom && !showFavoritesOnly && channels.length > 0 && (
           <div className="flex justify-center mt-12 mb-8">
             <button
               onClick={loadMore}
@@ -458,6 +678,90 @@ export default function LiveTV() {
           </div>
         )}
       </div>
+
+      {/* Private Browser-Only Custom M3U / Xtream Codes Modal */}
+      <AnimatePresence>
+        {customModalOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setCustomModalOpen(false)}
+            className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+          >
+            <motion.form
+              initial={{ opacity: 0, scale: 0.96 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.96 }}
+              onClick={(e) => e.stopPropagation()}
+              onSubmit={handleAddCustomPlaylist}
+              className="w-full max-w-md bg-[#16181f] border border-white/10 rounded-xl p-5 space-y-4 shadow-2xl"
+            >
+              <div className="flex items-center justify-between">
+                <h3 className="text-base font-bold text-white">Add Private Playlist</h3>
+                <button
+                  type="button"
+                  onClick={() => setCustomModalOpen(false)}
+                  className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-gray-300"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+              <p className="text-xs text-gray-400">
+                Stored only in your browser (never uploaded to GitHub).
+              </p>
+
+              <div className="space-y-2.5">
+                <input
+                  type="text"
+                  value={customUrl}
+                  onChange={(e) => setCustomUrl(e.target.value)}
+                  placeholder="M3U / M3U_PLUS Playlist URL"
+                  className="w-full bg-[#0f1014] border border-white/10 focus:border-white/30 rounded-lg px-3.5 py-2.5 text-sm text-white placeholder-gray-500 outline-none"
+                />
+                <div className="text-[11px] text-gray-500 text-center">— OR Xtream Codes —</div>
+                <input
+                  type="text"
+                  value={xtreamHost}
+                  onChange={(e) => setXtreamHost(e.target.value)}
+                  placeholder="Server URL (e.g. http://host:80)"
+                  className="w-full bg-[#0f1014] border border-white/10 focus:border-white/30 rounded-lg px-3.5 py-2.5 text-sm text-white placeholder-gray-500 outline-none"
+                />
+                <div className="grid grid-cols-2 gap-2.5">
+                  <input
+                    type="text"
+                    value={xtreamUser}
+                    onChange={(e) => setXtreamUser(e.target.value)}
+                    placeholder="Username"
+                    className="w-full bg-[#0f1014] border border-white/10 focus:border-white/30 rounded-lg px-3.5 py-2.5 text-sm text-white placeholder-gray-500 outline-none"
+                  />
+                  <input
+                    type="password"
+                    value={xtreamPass}
+                    onChange={(e) => setXtreamPass(e.target.value)}
+                    placeholder="Password"
+                    className="w-full bg-[#0f1014] border border-white/10 focus:border-white/30 rounded-lg px-3.5 py-2.5 text-sm text-white placeholder-gray-500 outline-none"
+                  />
+                </div>
+              </div>
+
+              {customError && (
+                <p className="text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2">
+                  {customError}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                disabled={customLoading}
+                className="w-full bg-white hover:bg-gray-200 disabled:opacity-50 text-black font-bold py-2.5 rounded-lg text-sm transition-colors"
+              >
+                {customLoading ? 'Loading Playlist...' : 'Load Channels'}
+              </button>
+            </motion.form>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </>
   );
 }

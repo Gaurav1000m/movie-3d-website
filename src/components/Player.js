@@ -20,12 +20,11 @@ import {
   X,
   SkipForward,
   Radio,
-  Download,
 } from 'lucide-react';
 import { db } from '@/utils/firebaseClient';
 import { collection, query, where, getDocs } from 'firebase/firestore';
 import Hls from 'hls.js';
-import { buildMirrorBoxEmbedUrl, buildMirrorBoxDownloadUrl } from '@/utils/mirrorbox';
+import { buildMirrorBoxEmbedUrl } from '@/utils/mirrorbox';
 
 // Verified Working Servers (Movies, TV Series & Anime)
 // VidFast params: https://docs.vidfast.vc/parameters
@@ -1149,6 +1148,8 @@ export default function Player({
   anilistId,
   malId,
   isAnime: propIsAnime = false,
+  serverModalOpen,
+  onServerModalOpenChange,
 }) {
   const isAnime = propIsAnime || type === 'anime';
   // Prefer AniFlow (Hindi/Sub/Dub) & MegaPlay & VidBolt for anime routes — never hide them!
@@ -1173,7 +1174,15 @@ export default function Player({
       : SERVERS[0]
   );
   const [customSources, setCustomSources] = useState([]);
-  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [internalPaletteOpen, setInternalPaletteOpen] = useState(false);
+  const paletteOpen = typeof serverModalOpen === 'boolean' ? serverModalOpen : internalPaletteOpen;
+  const setPaletteOpen = useCallback(
+    (val) => {
+      if (onServerModalOpenChange) onServerModalOpenChange(val);
+      else setInternalPaletteOpen(val);
+    },
+    [onServerModalOpenChange]
+  );
   const [serverSearch, setServerSearch] = useState('');
   const [activeTab, setActiveTab] = useState('all');
   const [videoUrl, setVideoUrl] = useState(sourceUrl || '');
@@ -1189,6 +1198,7 @@ export default function Player({
   const [checkingServer, setCheckingServer] = useState(false);
   const autoFallbackCountRef = useRef(0);
   const stripRef = useRef(null);
+  void stripRef;
   const iframeRef = useRef(null);
   const videoRef = useRef(null);
   const hlsRef = useRef(null);
@@ -1229,6 +1239,24 @@ export default function Player({
     }
   }, [currentMediaKey, mediaKey, sourceUrl]);
 
+  // Generate clean anonymous display labels (never expose real server/domain names)
+  const getDisplayName = useCallback(
+    (server, index = -1) => {
+      if (!server) return 'Server 1';
+      if (server.tmdb_id) return server.title || `Custom ${index + 1}`;
+      const idx = index >= 0 ? index : availableServers.findIndex((s) => s.id === server.id);
+      const num = idx >= 0 ? idx + 1 : 1;
+      const lower = (server.name || '').toLowerCase();
+      if (lower.includes('hindi')) return `Server ${num} (Hindi)`;
+      if (lower.includes('tamil')) return `Server ${num} (Tamil)`;
+      if (lower.includes('telugu')) return `Server ${num} (Telugu)`;
+      if (lower.includes('dub')) return `Server ${num} (Dub)`;
+      if (lower.includes('sub')) return `Server ${num} (Sub)`;
+      return `Server ${num}`;
+    },
+    [availableServers]
+  );
+
   // Switch to next non-failed server automatically on failure
   const triggerFallback = useCallback(
     (reason = 'Stream unavailable', failedServer = activeServer) => {
@@ -1240,7 +1268,7 @@ export default function Player({
       if (!autoFallback || autoFallbackCountRef.current >= MAX_AUTO_FALLBACKS) {
         setFallbackNotice({
           type: 'error',
-          text: `${failedServer.name}: ${reason}. Pick another server below.`,
+          text: `${getDisplayName(failedServer)} unavailable. Choose another server.`,
         });
         return;
       }
@@ -1259,12 +1287,12 @@ export default function Player({
         autoFallbackCountRef.current += 1;
         setFallbackNotice({
           type: 'switch',
-          text: `${failedServer.name} failed (${reason}) → Switched to ${nextServer.name}`,
+          text: `Switching to ${getDisplayName(nextServer)}...`,
         });
         setActiveServer(nextServer);
       }
     },
-    [activeServer, autoFallback, availableServers, failedServerIds]
+    [activeServer, autoFallback, availableServers, failedServerIds, getDisplayName]
   );
 
   // Auto-hide switch toast after 5s
@@ -1555,21 +1583,6 @@ export default function Player({
     return <Cloud size={13} className="text-gray-300" />;
   };
 
-  const downloadUrl = useMemo(
-    () =>
-      buildMirrorBoxDownloadUrl({
-        type: type === 'anime' ? 'tv' : type,
-        mediaId,
-        season,
-        episode,
-        imdbId,
-        anilistId,
-        malId,
-        isAnime,
-      }),
-    [type, mediaId, season, episode, imdbId, anilistId, malId, isAnime]
-  );
-
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="w-full flex flex-col gap-3.5">
       {/* Main 16:9 Cinema Frame */}
@@ -1644,7 +1657,7 @@ export default function Player({
             <div className="flex flex-col items-center gap-3">
               <div className="w-11 h-11 border-[3px] border-cyan-500/20 border-t-cyan-400 rounded-full animate-spin" />
               <span className="text-xs font-semibold tracking-wide text-gray-300">
-                Connecting to {activeServer?.name || 'Nxsha'}...
+                Connecting to {getDisplayName(activeServer)}...
               </span>
             </div>
           </div>
@@ -1676,172 +1689,7 @@ export default function Player({
         </div>
       )}
 
-      {/* CINEVERSE-MATCHED SERVER CONTROL BAR & STRIP */}
-      {!sourceUrl && (
-        <div className="w-full rounded-xl bg-[#16181f] border border-white/10 shadow-xl overflow-hidden">
-          {/* Upper Action Strip */}
-          <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-2.5 border-b border-white/10">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 border border-white/10 text-gray-200 text-[10px] font-bold uppercase tracking-wider shrink-0">
-                <Radio size={11} className={checkingServer ? 'animate-spin' : 'text-blue-400'} />
-                <span>{mediaLabel}</span>
-              </div>
-
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="text-sm font-bold text-white truncate">
-                  {activeServer.name || activeServer.title}
-                </span>
-                {activeServer.quality && (
-                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-white/10 text-gray-200 border border-white/10 shrink-0">
-                    {activeServer.quality}
-                  </span>
-                )}
-                {activeServer.badge && (
-                  <span className="hidden sm:inline text-[10px] font-medium px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-300 border border-blue-500/25 shrink-0">
-                    {activeServer.badge}
-                  </span>
-                )}
-              </div>
-
-              {isAnime && (anilistId || malId) && (
-                <div className="hidden md:flex items-center gap-1.5 shrink-0">
-                  {anilistId && (
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-white/5 text-gray-300 border border-white/10">
-                      AL:{anilistId}
-                    </span>
-                  )}
-                  {malId && (
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-white/5 text-gray-300 border border-white/10">
-                      MAL:{malId}
-                    </span>
-                  )}
-                </div>
-              )}
-            </div>
-
-            <div className="flex items-center gap-2 ml-auto">
-              {/* Auto-Fallback Toggle */}
-              <button
-                type="button"
-                onClick={() => setAutoFallback((v) => !v)}
-                title="Automatically switch to the next working server if playback fails"
-                className={`hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold border transition-all ${
-                  autoFallback
-                    ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
-                    : 'bg-white/5 text-gray-400 border-white/10 hover:text-white'
-                }`}
-              >
-                <ShieldCheck size={13} />
-                <span>Auto-Switch</span>
-              </button>
-
-              {/* Mirror-Box Download Button */}
-              {downloadUrl && (
-                <a
-                  href={downloadUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  title="Download via Mirror-Box"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-blue-600 border border-white/10 hover:border-blue-500 text-xs font-semibold text-white transition-all"
-                >
-                  <Download size={13} />
-                  <span className="hidden sm:inline">Download</span>
-                </a>
-              )}
-
-              {/* Quick Skip to Next Working Server */}
-              <button
-                type="button"
-                onClick={() => cycleServer(1)}
-                title="Switch to next server"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/10 text-xs font-semibold text-white transition-all"
-              >
-                <SkipForward size={13} />
-                <span className="hidden sm:inline">Next</span>
-              </button>
-
-              {/* Open Full Source Palette */}
-              <button
-                type="button"
-                onClick={() => setPaletteOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white hover:bg-gray-200 text-black text-xs font-bold transition-all"
-              >
-                <LayoutGrid size={13} />
-                <span>All ({allSelectableServers.length})</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Horizontal Scrollable Server Strip (shows ALL servers, incl. MegaPlay!) */}
-          <div className="relative flex items-center px-2.5 py-3 gap-1.5 bg-[#0f1014]/60">
-            <button
-              type="button"
-              onClick={() => scrollStrip(-1)}
-              className="hidden sm:flex w-8 h-8 rounded-full bg-white/5 hover:bg-white/15 border border-white/10 items-center justify-center text-gray-300 hover:text-white shrink-0 transition-colors"
-              aria-label="Scroll servers left"
-            >
-              <ChevronLeft size={15} />
-            </button>
-
-            <div
-              ref={stripRef}
-              className="flex items-center gap-2 overflow-x-auto hide-scrollbar scroll-smooth flex-1 px-1"
-            >
-              {allSelectableServers.map((server) => {
-                const isActive = activeServer?.id === server.id;
-                const isFailed = Boolean(failedServerIds[server.id]);
-                return (
-                  <button
-                    key={server.id}
-                    type="button"
-                    onClick={() => handleManualSelect(server)}
-                    className={`group flex items-center gap-2 px-4 py-2 rounded-full whitespace-nowrap text-xs font-semibold transition-all shrink-0 border ${
-                      isActive
-                        ? 'bg-white text-black border-white shadow-sm'
-                        : isFailed
-                        ? 'bg-red-500/10 border-red-500/25 text-red-300/80 hover:bg-red-500/15'
-                        : 'bg-white/10 border-white/10 text-gray-300 hover:bg-white/20 hover:text-white'
-                    }`}
-                  >
-                    <span
-                      className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                        isActive
-                          ? 'bg-blue-600'
-                          : isFailed
-                          ? 'bg-red-400'
-                          : 'bg-emerald-400/80'
-                      }`}
-                    />
-                    <span>{server.name || server.title}</span>
-                    {server.quality === '4K' && (
-                      <span
-                        className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${
-                          isActive
-                            ? 'bg-black/10 text-black'
-                            : 'bg-white/10 text-gray-300'
-                        }`}
-                      >
-                        4K
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-
-            <button
-              type="button"
-              onClick={() => scrollStrip(1)}
-              className="hidden sm:flex w-8 h-8 rounded-full bg-white/5 hover:bg-white/15 border border-white/10 items-center justify-center text-gray-300 hover:text-white shrink-0 transition-colors"
-              aria-label="Scroll servers right"
-            >
-              <ChevronRight size={15} />
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Command-Palette Style Full Server Modal */}
+      {/* Clean, minimal Server Selection Popup — real provider names are hidden */}
       <AnimatePresence>
         {paletteOpen && (
           <motion.div
@@ -1849,148 +1697,108 @@ export default function Player({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={() => setPaletteOpen(false)}
-            className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4"
+            className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
           >
             <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 12 }}
+              initial={{ opacity: 0, scale: 0.96, y: 10 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 12 }}
-              transition={{ duration: 0.18 }}
+              exit={{ opacity: 0, scale: 0.96, y: 10 }}
+              transition={{ duration: 0.16 }}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-3xl bg-[#16181f] border border-white/10 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[82vh]"
+              className="w-full max-w-md bg-[#16181f] border border-white/10 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[75vh]"
             >
-              {/* Modal Header */}
-              <div className="p-5 border-b border-white/10 flex items-center justify-between gap-4">
-                <div>
-                  <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                    <ServerIcon size={18} className="text-blue-400" />
-                    Choose Streaming Source
-                  </h3>
-                  <p className="text-xs text-gray-400 mt-0.5">
-                    Primary: <span className="text-white font-semibold">Nxsha</span> · Auto-fallback enabled on stream errors
-                  </p>
+              {/* Minimal Header */}
+              <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <ServerIcon size={17} className="text-white" />
+                  <h3 className="text-base font-bold text-white">Select Server</h3>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setPaletteOpen(false)}
-                  className="p-2 rounded-full bg-white/10 hover:bg-white/20 text-gray-300 hover:text-white transition-colors"
-                >
-                  <X size={18} />
-                </button>
-              </div>
-
-              {/* Search & Tabs */}
-              <div className="p-4 border-b border-white/10 space-y-3 bg-[#0f1014]">
-                <div className="flex items-center bg-[#16181f] border border-white/10 focus-within:border-white/30 rounded-xl px-3.5 py-2.5 transition-colors">
-                  <Search size={15} className="text-gray-400 shrink-0" />
-                  <input
-                    type="text"
-                    value={serverSearch}
-                    onChange={(e) => setServerSearch(e.target.value)}
-                    placeholder="Search server name or quality (e.g. Nxsha, MegaPlay, AniFlow, 4K)..."
-                    className="bg-transparent border-none outline-none text-sm text-white placeholder-gray-500 px-2.5 w-full"
-                    autoFocus
-                  />
-                  {serverSearch && (
-                    <button
-                      type="button"
-                      onClick={() => setServerSearch('')}
-                      className="text-gray-500 hover:text-white"
-                    >
-                      <X size={14} />
-                    </button>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-2 overflow-x-auto hide-scrollbar">
-                  {SERVER_TABS.map((tab) => (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      onClick={() => setActiveTab(tab.id)}
-                      className={`px-4 py-1.5 rounded-full whitespace-nowrap text-xs font-medium transition-all border ${
-                        activeTab === tab.id
-                          ? 'bg-white text-black border-white'
-                          : 'bg-white/10 text-gray-300 border-white/10 hover:bg-white/20 hover:text-white'
-                      }`}
-                    >
-                      {tab.label}
-                    </button>
-                  ))}
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setAutoFallback((v) => !v)}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-all ${
+                      autoFallback
+                        ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                        : 'bg-white/5 text-gray-400 border-white/10'
+                    }`}
+                  >
+                    <ShieldCheck size={12} />
+                    Auto
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPaletteOpen(false)}
+                    className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-gray-300 hover:text-white transition-colors"
+                    aria-label="Close server popup"
+                  >
+                    <X size={16} />
+                  </button>
                 </div>
               </div>
 
-              {/* Server Matrix */}
-              <div className="p-4 overflow-y-auto flex-1 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5 bg-[#0f1014]/50">
-                {customSources.map((server) => {
+              {/* Simple Numbered Server Grid */}
+              <div className="p-4 overflow-y-auto grid grid-cols-2 gap-2.5">
+                {customSources.map((server, idx) => {
                   const isActive = activeServer?.id === server.id;
                   return (
                     <button
                       key={server.id}
                       type="button"
                       onClick={() => handleManualSelect(server)}
-                      className={`flex items-center justify-between gap-2 p-3 rounded-xl border text-left transition-all ${
+                      className={`flex items-center justify-between gap-2 px-3.5 py-3 rounded-xl border text-left transition-all ${
                         isActive
-                          ? 'bg-white text-black border-white'
-                          : 'bg-[#16181f] border-white/10 text-gray-200 hover:bg-white/10'
+                          ? 'bg-white text-black border-white font-bold'
+                          : 'bg-[#0f1014] border-white/10 text-gray-200 hover:bg-white/10'
                       }`}
                     >
-                      <div className="flex items-center gap-2 min-w-0">
-                        {getServerIcon(server)}
-                        <span className="text-xs font-bold truncate">{server.title}</span>
-                      </div>
-                      {isActive && <Check size={14} className="text-black shrink-0" />}
+                      <span className="text-xs font-semibold truncate">
+                        {getDisplayName(server, idx)}
+                      </span>
+                      {isActive && <Check size={14} className="shrink-0" />}
                     </button>
                   );
                 })}
 
-                {filteredServers.map((server) => {
+                {availableServers.map((server, idx) => {
                   const isActive = activeServer?.id === server.id;
-                  const failedReason = failedServerIds[server.id];
+                  const isFailed = Boolean(failedServerIds[server.id]);
                   return (
                     <button
                       key={server.id}
                       type="button"
                       onClick={() => handleManualSelect(server)}
-                      className={`flex flex-col gap-1.5 p-3.5 rounded-xl border text-left transition-all ${
+                      className={`flex items-center justify-between gap-2 px-3.5 py-3 rounded-xl border text-left transition-all ${
                         isActive
-                          ? 'bg-white text-black border-white shadow-sm'
-                          : failedReason
-                          ? 'bg-red-500/10 border-red-500/25 text-red-200 hover:bg-red-500/15'
-                          : 'bg-[#16181f] border-white/10 text-gray-200 hover:bg-white/10 hover:border-white/25'
+                          ? 'bg-white text-black border-white font-bold'
+                          : isFailed
+                          ? 'bg-red-500/10 border-red-500/25 text-red-300'
+                          : 'bg-[#0f1014] border-white/10 text-gray-200 hover:bg-white/10 hover:border-white/25'
                       }`}
                     >
-                      <div className="flex items-center justify-between gap-2 w-full">
-                        <div className="flex items-center gap-2 min-w-0">
-                          {getServerIcon(server)}
-                          <span className="text-xs font-bold truncate">{server.name}</span>
-                        </div>
-                        {isActive && <Check size={14} className="text-black shrink-0" />}
-                      </div>
-
-                      <div className="flex items-center justify-between gap-2 w-full text-[10px]">
-                        <div className="flex items-center gap-1.5">
-                          <span
-                            className={`font-bold px-1.5 py-0.5 rounded ${
-                              isActive
-                                ? 'bg-black/10 text-black'
-                                : server.quality === '4K'
-                                ? 'bg-white/10 text-amber-300'
-                                : 'bg-white/10 text-gray-300'
-                            }`}
-                          >
-                            {server.quality}
-                          </span>
-                          {server.badge && (
-                            <span className={isActive ? 'text-black/70 font-semibold' : 'text-gray-400 font-medium'}>
-                              {server.badge}
-                            </span>
-                          )}
-                        </div>
-                        <span className={`font-mono ${isActive ? 'text-black/60' : 'text-gray-500'}`}>
-                          {failedReason ? 'Failed' : server.ping || 'Live'}
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                            isActive
+                              ? 'bg-blue-600'
+                              : isFailed
+                              ? 'bg-red-400'
+                              : 'bg-emerald-400'
+                          }`}
+                        />
+                        <span className="text-xs font-semibold truncate">
+                          {getDisplayName(server, idx)}
                         </span>
                       </div>
+                      {isActive ? (
+                        <Check size={14} className="shrink-0" />
+                      ) : (
+                        server.quality === '4K' && (
+                          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-white/10 text-gray-300 shrink-0">
+                            4K
+                          </span>
+                        )
+                      )}
                     </button>
                   );
                 })}

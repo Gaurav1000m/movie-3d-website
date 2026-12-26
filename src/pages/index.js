@@ -35,8 +35,40 @@ export default function Home({ initialData }) {
   return (
     <>
       <Head>
-        <title>Cinevarse | Premium Streaming</title>
-        <meta name="description" content="A simple, clean streaming platform for all your favorite content." />
+        <title>Cineverse - Watch Free Movies, TV Series, Anime in Hindi &amp; Live TV Online</title>
+        <meta
+          name="description"
+          content="Stream the latest movies, Bollywood & Hollywood hits, TV series, anime in Hindi (sub & dub), and live TV channels online free in HD on Cineverse."
+        />
+        <meta
+          name="keywords"
+          content="Cineverse, online movie watch free, free movie streaming website, anime in hindi, watch anime free, hindi dubbed anime, watch tv series online free, bollywood movies hd, hollywood movies hd, live tv channels online"
+        />
+        <meta
+          property="og:title"
+          content="Cineverse - Watch Free Movies, TV Series, Anime in Hindi & Live TV"
+        />
+        <meta
+          property="og:description"
+          content="Stream movies, TV shows, Hindi-dubbed anime, and live TV channels online free in HD."
+        />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              '@context': 'https://schema.org',
+              '@type': 'WebSite',
+              name: 'Cineverse',
+              description:
+                'Free online streaming guide for movies, TV series, anime in Hindi, and live TV channels.',
+              potentialAction: {
+                '@type': 'SearchAction',
+                target: '/search?q={search_term_string}',
+                'query-input': 'required name=search_term_string',
+              },
+            }),
+          }}
+        />
       </Head>
 
       <div className="relative w-full min-h-screen bg-[#0f1014] selection:bg-blue-500/20 text-white pb-20 overflow-x-hidden">

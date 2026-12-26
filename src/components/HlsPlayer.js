@@ -2,15 +2,20 @@ import React, { useEffect, useRef, useState } from 'react';
 import Hls from 'hls.js';
 import { Maximize, Minimize, Smartphone } from 'lucide-react';
 
-export default function HlsPlayer({ src, poster, autoPlay = true, className = "", onError, isLive = true }) {
+export default function HlsPlayer({ src, poster, autoPlay = true, className = "", onError, isLive = true, hasBackup = false }) {
   const videoRef = useRef(null);
   const hlsRef = useRef(null);
+  const onErrorRef = useRef(onError);
   const retryCount = useRef(0);
   const loadTimeoutRef = useRef(null);
   const manifestReloadRef = useRef(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isOrientationLocked, setIsOrientationLocked] = useState(false);
   const [showControls, setShowControls] = useState(true);
+
+  useEffect(() => {
+    onErrorRef.current = onError;
+  }, [onError]);
 
   // Screen orientation handling for mobile
   const lockOrientation = async () => {
@@ -163,54 +168,39 @@ export default function HlsPlayer({ src, poster, autoPlay = true, className = ""
           console.log('HLS Error:', data.type, data.details, 'Fatal:', data.fatal);
           
           if (data.fatal) {
+            const httpStatus = data.response?.code;
+            const isDeadHttp = [400, 401, 403, 404, 410, 451, 502, 503].includes(httpStatus);
+            const maxNetRetries = hasBackup ? (isDeadHttp ? 0 : 1) : 2;
+            const maxMediaRetries = hasBackup ? 1 : 2;
+
             switch (data.type) {
               case Hls.ErrorTypes.NETWORK_ERROR:
-                console.error("Fatal network error encountered, try to recover", data);
-                if (retryCount.current < 8) {
+                if (retryCount.current < maxNetRetries) {
                    retryCount.current += 1;
-                   console.log(`Retry attempt ${retryCount.current}/8`);
-                   
-                   // Clear any existing timeout
-                   if (loadTimeoutRef.current) {
-                     clearTimeout(loadTimeoutRef.current);
-                   }
-                   
-                   // Exponential backoff with shorter delays for live
-                   const delay = Math.min(1000 * Math.pow(1.5, retryCount.current - 1), 5000);
+                   if (loadTimeoutRef.current) clearTimeout(loadTimeoutRef.current);
+                   const delay = Math.min(800 * retryCount.current, 2000);
                    loadTimeoutRef.current = setTimeout(() => {
-                     if (hlsRef.current) {
-                       hlsRef.current.startLoad();
-                     }
+                     if (hlsRef.current) hlsRef.current.startLoad();
                    }, delay);
                 } else {
-                   console.error("Max retries reached, giving up");
                    hls.destroy();
-                   if (onError) onError({ ...data, retriesExhausted: true });
+                   if (onErrorRef.current) onErrorRef.current({ ...data, retriesExhausted: true });
                 }
                 break;
                 
               case Hls.ErrorTypes.MEDIA_ERROR:
-                console.error("Fatal media error encountered, try to recover", data);
-                if (retryCount.current < 5) {
+                if (retryCount.current < maxMediaRetries) {
                   retryCount.current += 1;
                   hls.recoverMediaError();
-                  // Also try to swap audio codec if recovery fails
-                  setTimeout(() => {
-                    if (hlsRef.current) {
-                      hls.swapAudioCodec();
-                      hls.recoverMediaError();
-                    }
-                  }, 1000);
                 } else {
                   hls.destroy();
-                  if (onError) onError({ ...data, retriesExhausted: true });
+                  if (onErrorRef.current) onErrorRef.current({ ...data, retriesExhausted: true });
                 }
                 break;
                 
               default:
-                console.error("Fatal error, cannot recover", data);
                 hls.destroy();
-                if (onError) onError(data);
+                if (onErrorRef.current) onErrorRef.current(data);
                 break;
             }
           } else {
@@ -280,7 +270,7 @@ export default function HlsPlayer({ src, poster, autoPlay = true, className = ""
       // Unlock orientation on unmount
       unlockOrientation();
     };
-  }, [src, autoPlay, onError, isLive]);
+  }, [src, autoPlay, isLive, hasBackup]);
 
   return (
     <div className="relative w-full h-full group">
