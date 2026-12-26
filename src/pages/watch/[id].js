@@ -13,7 +13,7 @@ import {
 import Head from 'next/head';
 import Script from 'next/script';
 import { motion } from 'framer-motion';
-import { Play, AlertCircle, ArrowLeft, ListVideo, Search, ChevronLeft, ChevronRight, X, Download } from 'lucide-react';
+import { Play, AlertCircle, ArrowLeft, Download } from 'lucide-react';
 import { getMovieDetails, getTvSeasons, getMediaLogo } from '@/services/tmdb';
 import { resolveAnimeIds, getAniListById } from '@/services/anime';
 import { buildMirrorBoxDownloadUrl } from '@/utils/mirrorbox';
@@ -105,7 +105,6 @@ export default function Watch() {
    const [seasons, setSeasons] = useState([]);
    const [selectedSeason, setSelectedSeason] = useState(1);
    const [episodes, setEpisodes] = useState([]);
-   const [episodeSearch, setEpisodeSearch] = useState('');
    const [currentEpisode, setCurrentEpisode] = useState(1);
    const [isPlaying, setIsPlaying] = useState(false);
    const [showAd, setShowAd] = useState(false);
@@ -268,7 +267,7 @@ export default function Watch() {
                      name: `Episode ${i + 1}`,
                      overview: '',
                      runtime: al.duration || 24,
-                     still_path: null,
+                     still_path: al.bannerImage || al.coverImage?.extraLarge || al.coverImage?.large || null,
                   }))
                );
                return;
@@ -353,7 +352,7 @@ export default function Watch() {
             <title>{title} - Premium OTT Watch</title>
          </Head>
 
-         <div className="w-full relative min-h-screen">
+         <div className="w-full relative min-h-screen pb-24 md:pb-8">
             {!isPlaying ? (
                <div className="relative w-full h-[60vh] lg:h-[80vh] bg-[#0f1014]">
                   <Image
@@ -450,13 +449,16 @@ export default function Watch() {
                   </div>
                </div>
             ) : (
-               <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="container mx-auto px-4 md:pl-[110px] lg:pl-[130px] lg:pr-12 pt-24 pb-8">
+               <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="container mx-auto px-3 sm:px-4 md:pl-[110px] lg:pl-[130px] lg:pr-12 pt-5 md:pt-20 pb-6 md:pb-8">
+                  {/* Mobile-first compact back button; full pill on desktop */}
                   <button
                      onClick={() => { setIsPlaying(false); setShowAd(false); }}
-                     className="mb-8 group flex items-center gap-3 bg-white/5 hover:bg-white/10 backdrop-blur-md border border-white/10 hover:border-white/20 px-5 py-2.5 rounded-full text-gray-300 hover:text-white transition-all duration-300 font-semibold shadow-lg hover:shadow-indigo-500/20 active:scale-95 w-max"
+                     aria-label="Back to Details"
+                     className="mb-4 md:mb-6 group inline-flex items-center gap-2 bg-white/10 hover:bg-white/20 active:scale-95 backdrop-blur-xl border border-white/15 px-3.5 py-2 md:px-5 md:py-2.5 rounded-full text-sm text-white transition-all duration-200 font-semibold shadow-lg"
                   >
-                     <ArrowLeft size={20} className="group-hover:-translate-x-1 transition-transform duration-300" />
-                     Back to Details
+                     <ArrowLeft size={18} className="group-hover:-translate-x-0.5 transition-transform" />
+                     <span className="md:hidden">Back</span>
+                     <span className="hidden md:inline">Back to Details</span>
                   </button>
                   {showAd ? (
                      <div className="w-full aspect-video bg-[#050505] rounded-xl overflow-hidden relative flex flex-col items-center justify-center border border-white/10 shadow-2xl">
@@ -498,192 +500,17 @@ export default function Watch() {
                         </div>
                      </div>
                   ) : (
-                     <div className={isTv && seasons.length > 0 ? 'grid grid-cols-1 xl:grid-cols-[1fr_360px] gap-6 items-start' : ''}>
-                        <div className="min-w-0">
-                           <Player
-                              mediaId={id}
-                              type={type === 'anime' ? 'tv' : type}
-                              season={selectedSeason}
-                              episode={currentEpisode}
-                              sourceUrl={details.video_url}
-                              imdbId={details?.external_ids?.imdb_id || details?.omdb?.imdbID || ''}
-                              anilistId={animeIds.anilistId}
-                              malId={animeIds.malId}
-                              isAnime={isAnime}
-                           />
-                        </div>
-
-                        {/* Cineverse-Matched Episode Switcher Rail */}
-                        {isTv && seasons.length > 0 && (
-                           <aside className="bg-[#16181f] border border-white/10 rounded-xl overflow-hidden shadow-xl flex flex-col max-h-[660px]">
-                              {/* Rail Header with Prev/Next Episode Stepper */}
-                              <div className="px-4 py-3.5 border-b border-white/10 flex items-center justify-between gap-2 bg-[#16181f]">
-                                 <div className="flex items-center gap-2.5 min-w-0">
-                                    <div className="w-8 h-8 rounded-lg bg-white/10 border border-white/10 flex items-center justify-center shrink-0">
-                                       <ListVideo size={15} className="text-white" />
-                                    </div>
-                                    <div className="min-w-0">
-                                       <h3 className="text-sm font-bold text-white leading-tight truncate">
-                                          Episodes
-                                       </h3>
-                                       <p className="text-[11px] font-mono text-gray-400">
-                                          S{String(selectedSeason).padStart(2, '0')} · E{String(currentEpisode).padStart(2, '0')} / {episodes.length}
-                                       </p>
-                                    </div>
-                                 </div>
-
-                                 <div className="flex items-center gap-1 bg-[#0f1014] border border-white/10 rounded-full p-0.5 shrink-0">
-                                    <button
-                                       type="button"
-                                       onClick={() => setCurrentEpisode((prev) => Math.max(1, prev - 1))}
-                                       disabled={currentEpisode <= 1}
-                                       title="Previous Episode"
-                                       className="p-1.5 rounded-full text-gray-300 hover:text-white hover:bg-white/10 disabled:opacity-30 transition-colors"
-                                    >
-                                       <ChevronLeft size={14} />
-                                    </button>
-                                    <button
-                                       type="button"
-                                       onClick={() => setCurrentEpisode((prev) => Math.min(episodes.length || prev, prev + 1))}
-                                       disabled={episodes.length > 0 && currentEpisode >= episodes.length}
-                                       title="Next Episode"
-                                       className="p-1.5 rounded-full text-gray-300 hover:text-white hover:bg-white/10 disabled:opacity-30 transition-colors"
-                                    >
-                                       <ChevronRight size={14} />
-                                    </button>
-                                 </div>
-                              </div>
-
-                              {/* Season Pills Strip */}
-                              {seasons.length > 1 && (
-                                 <div className="px-3.5 py-2.5 border-b border-white/10 flex items-center gap-2 overflow-x-auto hide-scrollbar bg-[#0f1014]/60">
-                                    {seasons.map((s) => {
-                                       const isSel = selectedSeason === s.season_number;
-                                       return (
-                                          <button
-                                             key={s.season_number}
-                                             type="button"
-                                             onClick={() => {
-                                                setSelectedSeason(s.season_number);
-                                                setCurrentEpisode(1);
-                                                setEpisodeSearch('');
-                                             }}
-                                             className={`px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-all shrink-0 ${
-                                                isSel
-                                                   ? 'bg-white text-black'
-                                                   : 'bg-white/10 text-gray-300 hover:bg-white/20 hover:text-white'
-                                             }`}
-                                          >
-                                             Season {s.season_number}
-                                          </button>
-                                       );
-                                    })}
-                                 </div>
-                              )}
-
-                              {/* Quick Episode Filter / Jump */}
-                              <div className="px-3 pt-3 pb-1.5">
-                                 <div className="flex items-center bg-[#0f1014] border border-white/10 focus-within:border-white/30 rounded-xl px-3 py-2 transition-colors">
-                                    <Search size={13} className="text-gray-500 shrink-0" />
-                                    <input
-                                       type="text"
-                                       value={episodeSearch}
-                                       onChange={(e) => setEpisodeSearch(e.target.value)}
-                                       placeholder="Jump to episode # or title..."
-                                       className="bg-transparent border-none outline-none text-xs text-white placeholder-gray-500 px-2 w-full"
-                                    />
-                                    {episodeSearch && (
-                                       <button
-                                          type="button"
-                                          onClick={() => setEpisodeSearch('')}
-                                          className="text-gray-500 hover:text-white"
-                                       >
-                                          <X size={12} />
-                                       </button>
-                                    )}
-                                 </div>
-                              </div>
-
-                              {/* Episode Playlist */}
-                              <div className="overflow-y-auto flex-1 p-3 space-y-2">
-                                 {episodes
-                                    .filter((ep) => {
-                                       const q = episodeSearch.trim().toLowerCase();
-                                       if (!q) return true;
-                                       return (
-                                          String(ep.episode_number).includes(q) ||
-                                          (ep.name || '').toLowerCase().includes(q)
-                                       );
-                                    })
-                                    .map((ep) => {
-                                       const active = currentEpisode === ep.episode_number;
-                                       return (
-                                          <button
-                                             key={ep.id}
-                                             type="button"
-                                             onClick={() => {
-                                                setCurrentEpisode(ep.episode_number);
-                                                window.scrollTo({ top: 0, behavior: 'smooth' });
-                                             }}
-                                             className={`group w-full flex items-center gap-3 p-2 rounded-xl text-left transition-all border ${
-                                                active
-                                                   ? 'bg-white text-black border-white'
-                                                   : 'bg-[#0f1014]/70 border-white/5 hover:bg-white/10 hover:border-white/15'
-                                             }`}
-                                          >
-                                             <div className="w-[100px] aspect-video rounded-lg overflow-hidden relative shrink-0 bg-black/50">
-                                                {ep.still_path ? (
-                                                   <Image
-                                                      src={`https://image.tmdb.org/t/p/w300${ep.still_path}`}
-                                                      fill
-                                                      className="object-cover group-hover:scale-105 transition-transform duration-300"
-                                                      alt={ep.name || `Episode ${ep.episode_number}`}
-                                                   />
-                                                ) : (
-                                                   <div className="w-full h-full flex items-center justify-center text-xs font-mono font-bold text-gray-500">
-                                                      E{String(ep.episode_number).padStart(2, '0')}
-                                                   </div>
-                                                )}
-                                                <div className={`absolute inset-0 flex items-center justify-center transition-opacity ${active ? 'bg-black/45 opacity-100' : 'bg-black/40 opacity-0 group-hover:opacity-100'}`}>
-                                                   {active ? (
-                                                      <Play size={14} fill="currentColor" className="text-white" />
-                                                   ) : (
-                                                      <div className="w-7 h-7 rounded-full bg-white text-black flex items-center justify-center shadow-lg">
-                                                         <Play size={12} fill="currentColor" className="ml-0.5" />
-                                                      </div>
-                                                   )}
-                                                </div>
-                                                {ep.runtime && (
-                                                   <span className="absolute bottom-1 right-1 text-[9px] font-mono font-bold bg-black/80 text-gray-200 px-1 py-0.5 rounded">
-                                                      {ep.runtime}m
-                                                   </span>
-                                                )}
-                                             </div>
-                                             <div className="min-w-0 flex-1">
-                                                <div className="flex items-center gap-1.5 mb-0.5">
-                                                   <span className={`text-[10px] font-mono font-bold ${active ? 'text-black/70' : 'text-gray-400'}`}>
-                                                      E{String(ep.episode_number).padStart(2, '0')}
-                                                   </span>
-                                                   {active && (
-                                                      <span className="text-[9px] font-bold uppercase tracking-wider text-blue-600">
-                                                         • Playing
-                                                      </span>
-                                                   )}
-                                                </div>
-                                                <p className={`text-xs font-bold truncate ${active ? 'text-black' : 'text-white'}`}>
-                                                   {ep.name || `Episode ${ep.episode_number}`}
-                                                </p>
-                                                <p className={`text-[11px] line-clamp-1 mt-0.5 ${active ? 'text-black/60' : 'text-gray-400'}`}>
-                                                   {ep.overview || 'Tap to stream episode.'}
-                                                </p>
-                                             </div>
-                                          </button>
-                                       );
-                                    })}
-                              </div>
-                           </aside>
-                        )}
-                     </div>
+                     <Player
+                        mediaId={id}
+                        type={type === 'anime' ? 'tv' : type}
+                        season={selectedSeason}
+                        episode={currentEpisode}
+                        sourceUrl={details.video_url}
+                        imdbId={details?.external_ids?.imdb_id || details?.omdb?.imdbID || ''}
+                        anilistId={animeIds.anilistId}
+                        malId={animeIds.malId}
+                        isAnime={isAnime}
+                     />
                   )}
                </motion.div>
             )}
@@ -733,8 +560,20 @@ export default function Watch() {
                               onClick={() => { setCurrentEpisode(ep.episode_number); setShowAd(true); setIsPlaying(true); setAdTimer(30); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
                               className={`flex gap-4 p-4 rounded-xl cursor-pointer transition-all border ${currentEpisode === ep.episode_number ? 'bg-[#2b3040] border-gray-500' : 'bg-[#16181f] border-transparent hover:bg-[#202430]'}`}
                            >
-                              <div className="w-32 md:w-40 shrink-0 aspect-video rounded overflow-hidden relative group font-sans">
-                                 <Image src={`https://image.tmdb.org/t/p/w300${ep.still_path}`} fill className="object-cover group-hover:scale-105 transition-transform" alt={ep.name} />
+                              <div className="w-32 md:w-40 shrink-0 aspect-video rounded overflow-hidden relative group font-sans bg-[#0f1014]">
+                                 <Image
+                                    src={
+                                       ep.still_path
+                                          ? ep.still_path.startsWith('http')
+                                             ? ep.still_path
+                                             : `https://image.tmdb.org/t/p/w300${ep.still_path}`
+                                          : backdropUrl
+                                    }
+                                    fill
+                                    className="object-cover group-hover:scale-105 transition-transform"
+                                    alt={ep.name || `Episode ${ep.episode_number}`}
+                                    unoptimized={Boolean(ep.still_path?.startsWith('http') || backdropUrl.startsWith('http'))}
+                                 />
                                  <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
                                     <div className="bg-white/20 p-2 rounded-full backdrop-blur-sm text-white">
                                        <Play size={20} fill="currentColor" />

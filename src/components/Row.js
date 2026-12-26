@@ -8,7 +8,7 @@ import MovieCard from './MovieCard';
 import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
 
-export default function Row({ title, fetchMethod, id, initialData }) {
+export default function Row({ title, fetchMethod, id, initialData, seeAllHref = '/movies' }) {
   const [movies, setMovies] = useState(initialData || []);
   const [hasFetched, setHasFetched] = useState(!!(initialData && initialData.length > 0));
   const [error, setError] = useState(false);
@@ -73,8 +73,8 @@ export default function Row({ title, fetchMethod, id, initialData }) {
           {title}
         </h2>
         
-        <Link href={`/movies`} className="flex items-center gap-1 text-sm md:text-base font-bold text-blue-500 hover:text-white transition-all duration-300 group/see">
-          <span>See More</span>
+        <Link href={seeAllHref} className="flex items-center gap-1 text-sm md:text-base font-bold text-blue-500 hover:text-white transition-all duration-300 group/see">
+          <span>See All</span>
           <ChevronRight size={18} className="transition-transform group-hover/see:translate-x-1" />
         </Link>
       </div>

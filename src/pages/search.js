@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
 import Head from 'next/head';
-import Image from 'next/image';
 import Link from 'next/link';
 import { SearchIcon, X, Play } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -90,7 +89,7 @@ export default function Search() {
         <title>Search - Cineverse</title>
       </Head>
 
-      <div className="container mx-auto px-6 md:pl-[110px] lg:pl-[130px] lg:pr-12 py-12 min-h-screen">
+      <div className="container mx-auto px-4 sm:px-6 md:pl-[110px] lg:pl-[130px] lg:pr-12 py-8 md:py-12 pb-28 md:pb-12 min-h-screen">
         {/* Search Input */}
         <motion.div
           initial={{ opacity: 0, y: -20 }}
@@ -217,17 +216,17 @@ export default function Search() {
                         href={`/livetv?channel=${encodeURIComponent(ch.name)}`}
                         className="group rounded-xl overflow-hidden bg-[#16181f] border border-white/5 hover:border-white/25 transition-all"
                       >
-                        <div className="relative w-full aspect-video bg-[#0f1014] flex items-center justify-center p-4">
-                          <Image
+                        <div className="relative w-full aspect-video bg-gradient-to-br from-[#e8ecf3] via-[#dde3ee] to-[#cbd3e1] flex items-center justify-center p-4">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
                             src={ch.logo}
                             alt={ch.name}
-                            width={180}
-                            height={100}
+                            loading="lazy"
+                            referrerPolicy="no-referrer"
                             onError={({ target }) => {
                               target.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(ch.name || 'TV')}&background=16181f&color=ffffff&size=200&bold=true`;
                             }}
-                            className="w-full h-full object-contain group-hover:scale-105 transition-transform"
-                            unoptimized
+                            className="max-w-full max-h-full w-auto h-auto object-contain drop-shadow-sm group-hover:scale-105 transition-transform"
                           />
                           <div className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                             <div className="w-10 h-10 rounded-full bg-white text-black flex items-center justify-center">

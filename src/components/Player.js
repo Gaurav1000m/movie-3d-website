@@ -1168,7 +1168,9 @@ export default function Player({
   }, [isAnime, isAniListOnly]);
 
   const [activeServer, setActiveServer] = useState(
-    isAniListOnly ? SERVERS.find((s) => s.id === 'aniflow-hindi') || SERVERS[0] : SERVERS[0]
+    isAnime || isAniListOnly
+      ? SERVERS.find((s) => s.id === 'mirrorbox-al') || SERVERS.find((s) => s.id === 'mirrorbox') || SERVERS[0]
+      : SERVERS[0]
   );
   const [customSources, setCustomSources] = useState([]);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -1209,8 +1211,8 @@ export default function Player({
       const timer = setTimeout(() => {
         setMediaKey(currentMediaKey);
         setActiveServer(
-          String(mediaId || '').startsWith('al-')
-            ? SERVERS.find((s) => s.id === 'aniflow-hindi') || SERVERS[0]
+          isAnime || String(mediaId || '').startsWith('al-')
+            ? SERVERS.find((s) => s.id === 'mirrorbox-al') || SERVERS.find((s) => s.id === 'mirrorbox') || SERVERS[0]
             : SERVERS[0]
         );
         setFailedServerIds({});

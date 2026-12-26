@@ -1,6 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import Head from 'next/head';
-import Image from 'next/image';
 import { useRouter } from 'next/router';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Play, AlertCircle, Search, X, ChevronLeft, ChevronRight, Star } from 'lucide-react';
@@ -180,7 +179,7 @@ export default function LiveTV() {
       </Head>
 
       {/* Matches exact Movies & Anime page container, spacing, and typography */}
-      <div className="container mx-auto px-6 md:pl-[110px] lg:pl-[130px] lg:pr-12 py-12 min-h-screen">
+      <div className="container mx-auto px-4 sm:px-6 md:pl-[110px] lg:pl-[130px] lg:pr-12 py-8 md:py-12 pb-28 md:pb-12 min-h-screen">
         {/* Header Row + Horizontal Category Pills (exact Movies page pattern) */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-8">
           <h1 className="text-3xl lg:text-4xl font-bold tracking-tight text-white shrink-0">
@@ -298,15 +297,14 @@ export default function LiveTV() {
 
               <div className="px-5 py-4 flex flex-wrap items-center justify-between gap-4 border-t border-white/10">
                 <div className="flex items-center gap-3.5 min-w-0">
-                  <div className="w-12 h-9 rounded-lg bg-black/50 border border-white/10 p-1 flex items-center justify-center shrink-0">
-                    <Image
+                  <div className="w-12 h-9 rounded-lg bg-white/95 border border-white/20 p-1.5 flex items-center justify-center shrink-0">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
                       src={activeChannel.logo}
                       alt={activeChannel.name}
-                      width={48}
-                      height={36}
+                      referrerPolicy="no-referrer"
                       onError={(e) => handleLogoError(e, activeChannel.name)}
                       className="w-full h-full object-contain"
-                      unoptimized
                     />
                   </div>
                   <div className="min-w-0">
@@ -391,15 +389,15 @@ export default function LiveTV() {
                     : 'border-white/5 hover:border-white/25'
                 }`}
               >
-                <div className="relative w-full aspect-video bg-[#0f1014] flex items-center justify-center p-5">
-                  <Image
+                <div className="relative w-full aspect-video bg-gradient-to-br from-[#e8ecf3] via-[#dde3ee] to-[#cbd3e1] flex items-center justify-center p-4 sm:p-6">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
                     src={channel.logo}
                     alt={channel.name}
-                    width={200}
-                    height={112}
+                    loading="lazy"
+                    referrerPolicy="no-referrer"
                     onError={(e) => handleLogoError(e, channel.name)}
-                    className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
-                    unoptimized
+                    className="max-w-full max-h-full w-auto h-auto object-contain drop-shadow-sm group-hover:scale-105 transition-transform duration-300"
                   />
 
                   <button

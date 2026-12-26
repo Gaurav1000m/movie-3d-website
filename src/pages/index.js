@@ -52,18 +52,18 @@ export default function Home({ initialData }) {
           transition={{ duration: 0.6, delay: 0.2 }}
           className="relative z-20 flex flex-col space-y-2 md:space-y-4 mt-[-40px] md:mt-[-80px]"
         >
-          {/* Section rows matching Cinevarse layout exactly */}
-          <Row title="Trending Now" fetchMethod={getTrendingMovies} id="trending" initialData={initialData?.trending} />
-          <Row title="Bollywood Greats" fetchMethod={getBollywoodMovies} id="bollywood" initialData={initialData?.bollywood} />
-          <Row title="Original Hits" fetchMethod={getNetflixOriginals} id="originals" initialData={initialData?.originals} />
-          <Row title="Top Picks" fetchMethod={getTopRatedMovies} id="top-rated" initialData={initialData?.topRated} />
-          <Row title="Popular Movies" fetchMethod={getPopularMovies} id="popular" initialData={initialData?.popular} />
-          <Row title="Anime Collection" fetchMethod={getAnime} id="anime" />
+          {/* Section rows with accurate category See All routes */}
+          <Row title="Trending Now" fetchMethod={getTrendingMovies} id="trending" initialData={initialData?.trending} seeAllHref="/trending" />
+          <Row title="Bollywood Greats" fetchMethod={getBollywoodMovies} id="bollywood" initialData={initialData?.bollywood} seeAllHref="/movies" />
+          <Row title="Original Hits" fetchMethod={getNetflixOriginals} id="originals" initialData={initialData?.originals} seeAllHref="/tvshows" />
+          <Row title="Top Picks" fetchMethod={getTopRatedMovies} id="top-rated" initialData={initialData?.topRated} seeAllHref="/movies" />
+          <Row title="Popular Movies" fetchMethod={getPopularMovies} id="popular" initialData={initialData?.popular} seeAllHref="/movies" />
+          <Row title="Anime Collection" fetchMethod={getAnime} id="anime" seeAllHref="/anime" />
           
-          <div className="h-20" />
+          <div className="h-12 md:h-20" />
 
-          <Row title="Action Stories" fetchMethod={() => getGenreMovies(28)} id="action" />
-          <Row title="Comedy Night" fetchMethod={() => getGenreMovies(35)} id="comedy" />
+          <Row title="Action Stories" fetchMethod={() => getGenreMovies(28)} id="action" seeAllHref="/movies?genre=28" />
+          <Row title="Comedy Night" fetchMethod={() => getGenreMovies(35)} id="comedy" seeAllHref="/movies?genre=35" />
         </motion.div>
       </div>
     </>

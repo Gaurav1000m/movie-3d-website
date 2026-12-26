@@ -2,9 +2,9 @@ let channelsCache = null;
 let lastFetch = 0;
 let fetchInProgress = false;
 let fetchPromise = null;
-const CACHE_DURATION = 1000 * 60 * 60 * 6; // 6 hours for better performance
-const MAX_RETRIES = 3;
-const FETCH_TIMEOUT = 45000; // 45 seconds timeout
+const CACHE_DURATION = 1000 * 60 * 60 * 6; // 6 hours
+const MAX_RETRIES = 1; // Fast failover on cold start
+const FETCH_TIMEOUT = 8000; // 8s timeout so slow mirrors never stall responses
 
 export default async function handler(req, res) {
   const { country, limit = 50, page = 1, search = '', category, language } = req.query;
@@ -70,26 +70,23 @@ export default async function handler(req, res) {
         }
       };
 
-      const [channelsRes, m3uRes1, m3uRes2, m3uRes3, m3uRes4, m3uRes5, m3uRes6, m3uRes7] = await Promise.allSettled([
-        fetchWithRetry('https://iptv-org.github.io/api/channels.json'),
-        fetchWithRetry('https://iptv-org.github.io/iptv/index.m3u'),
-        fetchWithRetry('https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m3u8'),
-        fetchWithRetry('https://iptv-org.github.io/iptv/countries/us.m3u'),
-        fetchWithRetry('https://iptv-org.github.io/iptv/countries/uk.m3u'),
-        fetchWithRetry('https://iptv-org.github.io/iptv/countries/in.m3u'),
-        fetchWithRetry('https://raw.githubusercontent.com/iptv-org/iptv/refs/heads/master/streams/in.m3u'),
-        fetchWithRetry('https://iptv-org.github.io/iptv/categories/sports.m3u')
-      ]);
+      const playlistUrls = [
+        'https://iptv-org.github.io/api/channels.json',
+        'https://iptv-org.github.io/iptv/countries/in.m3u',
+        'https://raw.githubusercontent.com/iptv-org/iptv/refs/heads/master/streams/in.m3u',
+        'https://iptv-org.github.io/iptv/categories/sports.m3u',
+        'https://iptv-org.github.io/iptv/categories/movies.m3u',
+        'https://iptv-org.github.io/iptv/regions/sas.m3u',
+        'https://iptv-org.github.io/iptv/countries/us.m3u',
+        'https://iptv-org.github.io/iptv/countries/uk.m3u',
+      ];
 
-      // Extract successful results
-      const channelsData = channelsRes.status === 'fulfilled' ? channelsRes.value : [];
-      const m3uData1 = m3uRes1.status === 'fulfilled' ? m3uRes1.value : '';
-      const m3uData2 = m3uRes2.status === 'fulfilled' ? m3uRes2.value : '';
-      const m3uData3 = m3uRes3.status === 'fulfilled' ? m3uRes3.value : '';
-      const m3uData4 = m3uRes4.status === 'fulfilled' ? m3uRes4.value : '';
-      const m3uData5 = m3uRes5.status === 'fulfilled' ? m3uRes5.value : '';
-      const m3uData6 = m3uRes6.status === 'fulfilled' ? m3uRes6.value : '';
-      const m3uData7 = m3uRes7.status === 'fulfilled' ? m3uRes7.value : '';
+      const settled = await Promise.allSettled(playlistUrls.map((u) => fetchWithRetry(u)));
+      const channelsData = settled[0].status === 'fulfilled' ? settled[0].value : [];
+      const m3uTexts = settled
+        .slice(1)
+        .filter((r) => r.status === 'fulfilled' && typeof r.value === 'string')
+        .map((r) => r.value);
 
       const channelsMap = new Map();
       const channelsByName = new Map();
@@ -100,7 +97,7 @@ export default async function handler(req, res) {
          });
       }
 
-      const m3uRes = [m3uData1, m3uData2, m3uData3, m3uData4, m3uData5, m3uData6, m3uData7].join('\n');
+      const m3uRes = m3uTexts.join('\n');
       const lines = m3uRes.split('\n');
       const combined = [];
       let currentAttrs = {};
@@ -113,8 +110,12 @@ export default async function handler(req, res) {
             currentAttrs = {};
             if (attrParts) {
                attrParts.forEach(part => {
-                  const [key, value] = part.split('=');
-                  currentAttrs[key] = value.replace(/"/g, '');
+                  const eqIndex = part.indexOf('=');
+                  if (eqIndex !== -1) {
+                     const key = part.slice(0, eqIndex);
+                     const value = part.slice(eqIndex + 1).replace(/^"|"$/g, '');
+                     currentAttrs[key] = value;
+                  }
                });
             }
             const commaIndex = line.lastIndexOf(',');
@@ -137,14 +138,13 @@ export default async function handler(req, res) {
             const dbLogo = cInfo.logo;
             let finalLogo = '';
             
-            if (providedLogo && providedLogo.trim() !== '') {
-               finalLogo = providedLogo;
-            } else if (dbLogo && dbLogo.trim() !== '') {
-               finalLogo = dbLogo;
+            if (providedLogo && providedLogo.trim().startsWith('http')) {
+               finalLogo = providedLogo.trim();
+            } else if (dbLogo && dbLogo.trim().startsWith('http')) {
+               finalLogo = dbLogo.trim();
             } else {
-               // Generate from web using domain guessing
-               const cleanDomainName = finalName.replace(/[^a-zA-Z0-9]/g, '').toLowerCase() || 'tv';
-               finalLogo = `https://logo.clearbit.com/${cleanDomainName}.tv`;
+               // Reliable fallback avatar instead of dead clearbit.com domain guessing
+               finalLogo = `https://ui-avatars.com/api/?name=${encodeURIComponent(finalName)}&background=1f2430&color=ffffff&size=256&bold=true&font-size=0.35`;
             }
             
             const rawLangs = Array.isArray(cInfo.languages) ? cInfo.languages : [];
@@ -206,8 +206,8 @@ export default async function handler(req, res) {
     const startIndex = (numPage - 1) * numLimit;
     const paginated = results.slice(startIndex, startIndex + numLimit);
 
-    // Add response headers for caching
-    res.setHeader('Cache-Control', 'public, max-age=300');
+    // Strong CDN / browser caching for snappy Live TV loads
+    res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Methods', 'GET');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type');

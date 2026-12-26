@@ -21,9 +21,9 @@ export default function Navbar() {
   const mobileLinks = [
     { name: 'Home', path: '/', icon: Home },
     { name: 'Search', path: '/search', icon: Search },
-    { name: 'Live', path: '/livetv', icon: MonitorPlay },
-    { name: 'Movies', path: '/movies', icon: Film },
+    { name: 'Series', path: '/tvshows', icon: Tv },
     { name: 'Anime', path: '/anime', icon: Sparkles },
+    { name: 'Live TV', path: '/livetv', icon: MonitorPlay },
   ];
 
   return (
