@@ -4,6 +4,7 @@ import { motion } from 'framer-motion';
 import { getAniListCatalog } from '@/services/anime';
 import MovieCard from '@/components/MovieCard';
 import { useRouter } from 'next/router';
+import { AdsterraResponsiveBanner, AdsterraNativeBanner, AdsterraCardTile, AdsterraSkyscraperRow } from '@/components/AdsterraUnits';
 
 // Genre chips matching the exact Movies page layout & spacing
 const GENRES = [
@@ -129,11 +130,17 @@ export default function Anime() {
           animate={{ opacity: 1 }}
           className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-8 gap-y-14"
         >
-          {shows.map((show, index) => (
-            <div key={show.id} className="flex justify-center w-full">
-              <MovieCard movie={{ ...show, media_type: 'anime' }} isGrid={true} index={index} />
-            </div>
-          ))}
+          {shows.flatMap((show, index) => {
+            const card = (
+              <div key={show.id} className="flex justify-center w-full">
+                <MovieCard movie={{ ...show, media_type: 'anime' }} isGrid={true} index={index} />
+              </div>
+            );
+            if ((index + 1) % 5 === 0 && index !== shows.length - 1) {
+              return [card, <AdsterraCardTile key={`anime-ad-card-${index}`} variant="poster" isGrid={true} />];
+            }
+            return [card];
+          })}
         </motion.div>
 
         {loading && (
@@ -153,6 +160,10 @@ export default function Anime() {
             </button>
           </div>
         )}
+
+        <AdsterraNativeBanner className="mt-6 !px-0" />
+        <AdsterraResponsiveBanner className="mt-4" />
+        <AdsterraSkyscraperRow className="mt-4" />
       </div>
     </>
   );

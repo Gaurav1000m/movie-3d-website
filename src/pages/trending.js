@@ -3,6 +3,7 @@ import Head from 'next/head';
 import { motion } from 'framer-motion';
 import { getTrendingMovies } from '@/services/tmdb';
 import MovieCard from '@/components/MovieCard';
+import { AdsterraResponsiveBanner, AdsterraNativeBanner, AdsterraCardTile, AdsterraSkyscraperRow } from '@/components/AdsterraUnits';
 
 export default function Trending() {
   const [movies, setMovies] = useState([]);
@@ -46,11 +47,17 @@ export default function Trending() {
           transition={{ delay: 0.1, duration: 0.5 }}
           className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-8 gap-y-14"
         >
-          {movies.map((movie) => (
-            <div key={movie.id} className="flex justify-center w-full">
-              <MovieCard movie={{ ...movie }} isGrid={true} />
-            </div>
-          ))}
+          {movies.flatMap((movie, index) => {
+            const card = (
+              <div key={movie.id} className="flex justify-center w-full">
+                <MovieCard movie={{ ...movie }} isGrid={true} />
+              </div>
+            );
+            if ((index + 1) % 5 === 0 && index !== movies.length - 1) {
+              return [card, <AdsterraCardTile key={`trending-ad-card-${index}`} variant="poster" isGrid={true} />];
+            }
+            return [card];
+          })}
         </motion.div>
 
         {loading && (
@@ -58,6 +65,10 @@ export default function Trending() {
             <div className="w-10 h-10 border-4 border-white/20 border-t-white rounded-full animate-spin"></div>
           </div>
         )}
+
+        <AdsterraNativeBanner className="mt-10 !px-0" />
+        <AdsterraResponsiveBanner className="mt-4" />
+        <AdsterraSkyscraperRow className="mt-4" />
       </div>
     </>
   );

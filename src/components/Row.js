@@ -5,6 +5,7 @@ import { Mousewheel, FreeMode, Scrollbar } from 'swiper/modules';
 import 'swiper/css';
 import 'swiper/css/scrollbar';
 import MovieCard from './MovieCard';
+import { AdsterraCardTile } from './AdsterraUnits';
 import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
 
@@ -102,14 +103,22 @@ export default function Row({ title, fetchMethod, id, initialData, seeAllHref = 
               1440: { slidesPerView: 'auto', spaceBetween: 24 },
             }}
           >
-            {movies.map((movie, index) => (
-              <SwiperSlide key={movie.id} className="!w-auto">
-                <MovieCard 
-                  movie={movie} 
-                  index={index}
-                />
-              </SwiperSlide>
-            ))}
+            {movies.flatMap((movie, index) => {
+              const card = (
+                <SwiperSlide key={movie.id} className="!w-auto">
+                  <MovieCard movie={movie} index={index} />
+                </SwiperSlide>
+              );
+              if ((index + 1) % 4 === 0 && index !== movies.length - 1) {
+                return [
+                  card,
+                  <SwiperSlide key={`ad-slot-${id || title}-${index}`} className="!w-auto">
+                    <AdsterraCardTile variant="poster" />
+                  </SwiperSlide>,
+                ];
+              }
+              return [card];
+            })}
           </Swiper>
         </div>
       )}

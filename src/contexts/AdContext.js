@@ -9,10 +9,9 @@ const AdContext = createContext({
   refreshAdStatus: () => {}
 });
 
-// List of users who should not see ads (admin emails, premium users, etc.)
+// List of users who should not see ads (add VIP/ad-free emails here)
 const NO_ADS_USERS = [
-  'gaurav1000m@gmail.com',
-  // Add more emails here as needed
+  // 'example@gmail.com',
 ];
 
 export function AdProvider({ children }) {

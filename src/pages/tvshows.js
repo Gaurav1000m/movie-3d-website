@@ -3,6 +3,7 @@ import Head from 'next/head';
 import { motion } from 'framer-motion';
 import { getTvShowsList } from '@/services/tmdb';
 import MovieCard from '@/components/MovieCard';
+import { AdsterraResponsiveBanner, AdsterraNativeBanner, AdsterraCardTile, AdsterraSkyscraperRow } from '@/components/AdsterraUnits';
 
 export default function TvShows() {
   const [shows, setShows] = useState([]);
@@ -50,11 +51,17 @@ export default function TvShows() {
           animate={{ opacity: 1 }}
           className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-8 gap-y-14"
         >
-          {shows.map((show, index) => (
-            <div key={show.id} className="flex justify-center w-full">
-              <MovieCard movie={{ ...show, media_type: 'tv' }} isGrid={true} index={index} />
-            </div>
-          ))}
+          {shows.flatMap((show, index) => {
+            const card = (
+              <div key={show.id} className="flex justify-center w-full">
+                <MovieCard movie={{ ...show, media_type: 'tv' }} isGrid={true} index={index} />
+              </div>
+            );
+            if ((index + 1) % 5 === 0 && index !== shows.length - 1) {
+              return [card, <AdsterraCardTile key={`tv-ad-card-${index}`} variant="poster" isGrid={true} />];
+            }
+            return [card];
+          })}
         </motion.div>
 
         {loading && (
@@ -74,6 +81,10 @@ export default function TvShows() {
             </button>
           </div>
         )}
+
+        <AdsterraNativeBanner className="mt-6 !px-0" />
+        <AdsterraResponsiveBanner className="mt-4" />
+        <AdsterraSkyscraperRow className="mt-4" />
       </div>
     </>
   );

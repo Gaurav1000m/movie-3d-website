@@ -4,6 +4,7 @@ import { useRouter } from 'next/router';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Play, AlertCircle, Search, X, ChevronLeft, ChevronRight, Star, Plus } from 'lucide-react';
 import HlsPlayer from '../components/HlsPlayer';
+import { AdsterraResponsiveBanner, AdsterraNativeBanner, AdsterraCardTile, AdsterraSkyscraperRow } from '@/components/AdsterraUnits';
 
 const CATEGORIES = [
   { id: 'all', name: 'All Channels' },
@@ -591,11 +592,13 @@ export default function LiveTV() {
           animate={{ opacity: 1 }}
           className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6 gap-y-10"
         >
-          {(showFavoritesOnly ? favorites : showCustom ? customChannels : channels).map((channel, index) => {
+          {(() => {
+            const list = showFavoritesOnly ? favorites : showCustom ? customChannels : channels;
+            return list.flatMap((channel, index) => {
             const isPlaying =
               activeChannel?.id === channel.id && activeChannel?.url === channel.url;
             const fav = isFavorite(channel);
-            return (
+            const card = (
               <motion.div
                 key={`${channel.id}-${index}`}
                 initial={{ opacity: 0, y: 10 }}
@@ -651,7 +654,12 @@ export default function LiveTV() {
                 </div>
               </motion.div>
             );
-          })}
+            if ((index + 1) % 5 === 0 && index !== list.length - 1) {
+              return [card, <AdsterraCardTile key={`livetv-ad-card-${index}`} variant="wide" isGrid={true} />];
+            }
+            return [card];
+          });
+          })()}
         </motion.div>
 
         {!loading && channels.length === 0 && (
@@ -677,6 +685,10 @@ export default function LiveTV() {
             </button>
           </div>
         )}
+
+        <AdsterraNativeBanner className="mt-6 !px-0" />
+        <AdsterraResponsiveBanner className="mt-4" />
+        <AdsterraSkyscraperRow className="mt-4" />
       </div>
 
       {/* Private Browser-Only Custom M3U / Xtream Codes Modal */}

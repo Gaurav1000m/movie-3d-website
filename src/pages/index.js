@@ -2,6 +2,7 @@ import Head from 'next/head';
 import { motion } from 'framer-motion';
 import HeroSlider from '@/components/HeroSlider';
 import Row from '@/components/Row';
+import { AdsterraResponsiveBanner, AdsterraNativeBanner, AdsterraSkyscraperRow } from '@/components/AdsterraUnits';
 import { getTrendingMovies, getPopularMovies, getTopRatedMovies, getNetflixOriginals, getGenreMovies, getBollywoodMovies, getAnime } from '@/services/tmdb';
 
 export async function getStaticProps() {
@@ -86,16 +87,20 @@ export default function Home({ initialData }) {
         >
           {/* Section rows with accurate category See All routes */}
           <Row title="Trending Now" fetchMethod={getTrendingMovies} id="trending" initialData={initialData?.trending} seeAllHref="/trending" />
+          <AdsterraResponsiveBanner className="my-2" />
           <Row title="Bollywood Greats" fetchMethod={getBollywoodMovies} id="bollywood" initialData={initialData?.bollywood} seeAllHref="/movies" />
           <Row title="Original Hits" fetchMethod={getNetflixOriginals} id="originals" initialData={initialData?.originals} seeAllHref="/tvshows" />
           <Row title="Top Picks" fetchMethod={getTopRatedMovies} id="top-rated" initialData={initialData?.topRated} seeAllHref="/movies" />
+          <AdsterraResponsiveBanner className="my-2" />
           <Row title="Popular Movies" fetchMethod={getPopularMovies} id="popular" initialData={initialData?.popular} seeAllHref="/movies" />
           <Row title="Anime Collection" fetchMethod={getAnime} id="anime" seeAllHref="/anime" />
-          
-          <div className="h-12 md:h-20" />
+
+          <AdsterraNativeBanner className="my-4" />
 
           <Row title="Action Stories" fetchMethod={() => getGenreMovies(28)} id="action" seeAllHref="/movies?genre=28" />
           <Row title="Comedy Night" fetchMethod={() => getGenreMovies(35)} id="comedy" seeAllHref="/movies?genre=35" />
+          <AdsterraResponsiveBanner className="mt-4" />
+          <AdsterraSkyscraperRow className="px-4 sm:px-6 md:pl-[110px] lg:pl-[130px] lg:pr-12" />
         </motion.div>
       </div>
     </>

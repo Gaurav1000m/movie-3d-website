@@ -6,6 +6,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { searchContent } from '@/services/tmdb';
 import { searchAniList } from '@/services/anime';
 import MovieCard from '@/components/MovieCard';
+import { AdsterraResponsiveBanner, AdsterraNativeBanner, AdsterraCardTile, AdsterraSkyscraperRow } from '@/components/AdsterraUnits';
 
 const FILTER_TABS = [
   { id: 'all', label: 'All' },
@@ -162,11 +163,17 @@ export default function Search() {
                     Movies <span className="text-sm font-normal text-gray-400">({movies.length})</span>
                   </h2>
                   <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-6 gap-y-10">
-                    {movies.map((item, idx) => (
-                      <div key={`m-${item.id}`} className="flex justify-center w-full">
-                        <MovieCard movie={{ ...item, media_type: 'movie' }} isGrid={true} index={idx} />
-                      </div>
-                    ))}
+                    {movies.flatMap((item, idx) => {
+                      const card = (
+                        <div key={`m-${item.id}`} className="flex justify-center w-full">
+                          <MovieCard movie={{ ...item, media_type: 'movie' }} isGrid={true} index={idx} />
+                        </div>
+                      );
+                      if ((idx + 1) % 4 === 0 && idx !== movies.length - 1) {
+                        return [card, <AdsterraCardTile key={`search-m-ad-${idx}`} variant="poster" isGrid={true} />];
+                      }
+                      return [card];
+                    })}
                   </div>
                 </section>
               )}
@@ -178,11 +185,17 @@ export default function Search() {
                     TV Shows &amp; Series <span className="text-sm font-normal text-gray-400">({tvShows.length})</span>
                   </h2>
                   <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-6 gap-y-10">
-                    {tvShows.map((item, idx) => (
-                      <div key={`tv-${item.id}`} className="flex justify-center w-full">
-                        <MovieCard movie={{ ...item, media_type: 'tv' }} isGrid={true} index={idx} />
-                      </div>
-                    ))}
+                    {tvShows.flatMap((item, idx) => {
+                      const card = (
+                        <div key={`tv-${item.id}`} className="flex justify-center w-full">
+                          <MovieCard movie={{ ...item, media_type: 'tv' }} isGrid={true} index={idx} />
+                        </div>
+                      );
+                      if ((idx + 1) % 4 === 0 && idx !== tvShows.length - 1) {
+                        return [card, <AdsterraCardTile key={`search-tv-ad-${idx}`} variant="poster" isGrid={true} />];
+                      }
+                      return [card];
+                    })}
                   </div>
                 </section>
               )}
@@ -194,11 +207,17 @@ export default function Search() {
                     Anime <span className="text-sm font-normal text-gray-400">({anime.length})</span>
                   </h2>
                   <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-6 gap-y-10">
-                    {anime.map((item, idx) => (
-                      <div key={`al-${item.id}`} className="flex justify-center w-full">
-                        <MovieCard movie={{ ...item, media_type: 'anime' }} isGrid={true} index={idx} />
-                      </div>
-                    ))}
+                    {anime.flatMap((item, idx) => {
+                      const card = (
+                        <div key={`al-${item.id}`} className="flex justify-center w-full">
+                          <MovieCard movie={{ ...item, media_type: 'anime' }} isGrid={true} index={idx} />
+                        </div>
+                      );
+                      if ((idx + 1) % 4 === 0 && idx !== anime.length - 1) {
+                        return [card, <AdsterraCardTile key={`search-al-ad-${idx}`} variant="poster" isGrid={true} />];
+                      }
+                      return [card];
+                    })}
                   </div>
                 </section>
               )}
@@ -210,44 +229,54 @@ export default function Search() {
                     Live TV Channels <span className="text-sm font-normal text-gray-400">({channels.length})</span>
                   </h2>
                   <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-6">
-                    {channels.map((ch, idx) => (
-                      <Link
-                        key={`ch-${ch.id}-${idx}`}
-                        href={`/livetv?channel=${encodeURIComponent(ch.name)}`}
-                        className="group rounded-xl overflow-hidden bg-[#16181f] border border-white/5 hover:border-white/25 transition-all"
-                      >
-                        <div className="relative w-full aspect-video bg-gradient-to-br from-[#e8ecf3] via-[#dde3ee] to-[#cbd3e1] flex items-center justify-center p-4">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src={ch.logo}
-                            alt={ch.name}
-                            loading="lazy"
-                            referrerPolicy="no-referrer"
-                            onError={({ target }) => {
-                              target.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(ch.name || 'TV')}&background=16181f&color=ffffff&size=200&bold=true`;
-                            }}
-                            className="max-w-full max-h-full w-auto h-auto object-contain drop-shadow-sm group-hover:scale-105 transition-transform"
-                          />
-                          <div className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                            <div className="w-10 h-10 rounded-full bg-white text-black flex items-center justify-center">
-                              <Play size={14} fill="currentColor" className="ml-0.5" />
+                    {channels.flatMap((ch, idx) => {
+                      const card = (
+                        <Link
+                          key={`ch-${ch.id}-${idx}`}
+                          href={`/livetv?channel=${encodeURIComponent(ch.name)}`}
+                          className="group rounded-xl overflow-hidden bg-[#16181f] border border-white/5 hover:border-white/25 transition-all"
+                        >
+                          <div className="relative w-full aspect-video bg-gradient-to-br from-[#e8ecf3] via-[#dde3ee] to-[#cbd3e1] flex items-center justify-center p-4">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={ch.logo}
+                              alt={ch.name}
+                              loading="lazy"
+                              referrerPolicy="no-referrer"
+                              onError={({ target }) => {
+                                target.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(ch.name || 'TV')}&background=16181f&color=ffffff&size=200&bold=true`;
+                              }}
+                              className="max-w-full max-h-full w-auto h-auto object-contain drop-shadow-sm group-hover:scale-105 transition-transform"
+                            />
+                            <div className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                              <div className="w-10 h-10 rounded-full bg-white text-black flex items-center justify-center">
+                                <Play size={14} fill="currentColor" className="ml-0.5" />
+                              </div>
                             </div>
                           </div>
-                        </div>
-                        <div className="p-3">
-                          <h3 className="text-sm font-semibold text-white truncate">{ch.name}</h3>
-                          <p className="text-xs text-gray-400 truncate mt-0.5">
-                            {ch.category || 'Live TV'} · {(ch.country || 'INT').toUpperCase()}
-                          </p>
-                        </div>
-                      </Link>
-                    ))}
+                          <div className="p-3">
+                            <h3 className="text-sm font-semibold text-white truncate">{ch.name}</h3>
+                            <p className="text-xs text-gray-400 truncate mt-0.5">
+                              {ch.category || 'Live TV'} · {(ch.country || 'INT').toUpperCase()}
+                            </p>
+                          </div>
+                        </Link>
+                      );
+                      if ((idx + 1) % 4 === 0 && idx !== channels.length - 1) {
+                        return [card, <AdsterraCardTile key={`search-ch-ad-${idx}`} variant="wide" isGrid={true} />];
+                      }
+                      return [card];
+                    })}
                   </div>
                 </section>
               )}
             </div>
           )}
         </AnimatePresence>
+
+        <AdsterraNativeBanner className="mt-10 !px-0" />
+        <AdsterraResponsiveBanner className="mt-4" />
+        <AdsterraSkyscraperRow className="mt-4" />
       </div>
     </>
   );

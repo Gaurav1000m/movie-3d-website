@@ -6,6 +6,7 @@ import { motion } from 'framer-motion';
 import { Clock, Play, Trash2, ArrowLeft } from 'lucide-react';
 import { auth, db } from '@/utils/firebaseClient';
 import { collection, query, where, getDocs, deleteDoc, doc, orderBy, writeBatch } from 'firebase/firestore';
+import { AdsterraResponsiveBanner, AdsterraCardTile, AdsterraSkyscraperRow } from '@/components/AdsterraUnits';
 
 export default function History() {
   const [history, setHistory] = useState([]);
@@ -125,9 +126,9 @@ export default function History() {
              </motion.div>
         ) : (
              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-6">
-                {history.map((item, idx) => {
+                {history.flatMap((item, idx) => {
                   const posterUrl = item.poster_path?.startsWith('http') ? item.poster_path : `https://image.tmdb.org/t/p/w500${item.poster_path}`;
-                  return (
+                  const card = (
                      <motion.div
                         key={`${item.id}-${idx}`}
                         initial={{ opacity: 0, scale: 0.9 }}
@@ -163,10 +164,18 @@ export default function History() {
                            </div>
                         </div>
                      </motion.div>
-                  )
+                  );
+                  if ((idx + 1) % 4 === 0 && idx !== history.length - 1) {
+                    return [card, <AdsterraCardTile key={`history-ad-${idx}`} variant="poster" isGrid={true} />];
+                  }
+                  return [card];
                 })}
              </div>
         )}
+      </div>
+      <div className="relative z-10 mt-8">
+        <AdsterraResponsiveBanner />
+        <AdsterraSkyscraperRow className="mt-4 px-4 sm:px-6 md:pl-[110px] lg:pl-[130px] lg:pr-12" />
       </div>
     </div>
   );

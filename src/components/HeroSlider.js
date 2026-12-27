@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { Play } from 'lucide-react';
 import { getTrendingMovies, getMediaLogo } from '@/services/tmdb';
+import { AdsterraRectangle, AdsterraSmartLink } from '@/components/AdsterraUnits';
 import { Swiper, SwiperSlide } from 'swiper/react';
 import { Autoplay, Pagination, Navigation } from 'swiper/modules';
 import 'swiper/css';
@@ -91,13 +92,13 @@ export default function HeroSlider({ initialData }) {
         loop={true}
         className="w-full h-full"
       >
-        {movies.filter(m => m.backdrop_path || m.poster_path).map((movie, index) => {
+        {movies.filter(m => m.backdrop_path || m.poster_path).flatMap((movie, index) => {
           const type = movie.media_type || (movie.title ? 'movie' : 'tv');
           const title = movie.title || movie.name || movie.original_name;
           const rating = movie.vote_average ? movie.vote_average.toFixed(1) : 'NR';
           const imagePath = movie.backdrop_path || movie.poster_path;
 
-          return (
+          const movieSlide = (
             <SwiperSlide key={movie.id}>
               <div className="absolute inset-0 w-full h-full">
                 <Image
@@ -180,6 +181,23 @@ export default function HeroSlider({ initialData }) {
               </div>
             </SwiperSlide>
           );
+
+          // Insert a clean, clearly labeled Sponsored ad slide after the 2nd hero slide
+          if (index === 1) {
+            return [
+              movieSlide,
+              <SwiperSlide key="hero-ad-slide">
+                <div className="w-full h-full bg-gradient-to-br from-[#0f1014] via-[#161a26] to-[#0b0d13] flex flex-col items-center justify-center px-4 sm:px-8 md:pl-[120px] pt-12 pb-16 text-center gap-4">
+                  <div className="w-full max-w-[680px] rounded-2xl overflow-hidden shadow-[0_20px_60px_rgba(0,0,0,0.65)] border border-white/10">
+                    <AdsterraRectangle allowUpscale={true} maxScale={2.25} className="!py-0 !px-0 !max-w-full" />
+                  </div>
+                  <AdsterraSmartLink />
+                </div>
+              </SwiperSlide>,
+            ];
+          }
+
+          return [movieSlide];
         })}
       </Swiper>
 

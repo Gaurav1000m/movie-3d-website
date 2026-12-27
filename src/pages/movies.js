@@ -4,6 +4,7 @@ import { motion } from 'framer-motion';
 import { getMoviesList, getGenreMovies } from '@/services/tmdb';
 import MovieCard from '@/components/MovieCard';
 import { useRouter } from 'next/router';
+import { AdsterraResponsiveBanner, AdsterraNativeBanner, AdsterraCardTile, AdsterraSkyscraperRow } from '@/components/AdsterraUnits';
 
 // Sample common TMDB Movie Genres mapping
 const GENRES = [
@@ -108,11 +109,17 @@ export default function Movies() {
           animate={{ opacity: 1 }}
           className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-8 gap-y-14"
         >
-          {movies.map((movie, index) => (
-            <div key={movie.id} className="flex justify-center w-full">
-              <MovieCard movie={{ ...movie, media_type: 'movie' }} isGrid={true} index={index} />
-            </div>
-          ))}
+          {movies.flatMap((movie, index) => {
+            const card = (
+              <div key={movie.id} className="flex justify-center w-full">
+                <MovieCard movie={{ ...movie, media_type: 'movie' }} isGrid={true} index={index} />
+              </div>
+            );
+            if ((index + 1) % 5 === 0 && index !== movies.length - 1) {
+              return [card, <AdsterraCardTile key={`movies-ad-card-${index}`} variant="poster" isGrid={true} />];
+            }
+            return [card];
+          })}
         </motion.div>
 
         {loading && (
@@ -132,6 +139,10 @@ export default function Movies() {
             </button>
           </div>
         )}
+
+        <AdsterraNativeBanner className="mt-6 !px-0" />
+        <AdsterraResponsiveBanner className="mt-4" />
+        <AdsterraSkyscraperRow className="mt-4" />
       </div>
     </>
   );

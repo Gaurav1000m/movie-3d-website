@@ -22,6 +22,7 @@ import { getMovieDetails, getTvSeasons, getMediaLogo } from '@/services/tmdb';
 import { resolveAnimeIds, getAniListById } from '@/services/anime';
 import Player from '@/components/Player';
 import Row from '@/components/Row';
+import { AdsterraResponsiveBanner, AdsterraRectangle, AdsterraNativeBanner, AdsterraSmartLink, AdsterraSkyscraperRow } from '@/components/AdsterraUnits';
 
 export default function Watch() {
   const router = useRouter();
@@ -573,6 +574,12 @@ export default function Watch() {
 
         {/* ================= CAST & EPISODES ================= */}
         <div className="container mx-auto px-4 sm:px-6 md:pl-[110px] lg:pl-[130px] lg:pr-12 py-10 space-y-12">
+          {/* Clean non-intrusive ad placement below hero/player */}
+          <div className="flex flex-col items-center gap-3">
+            <AdsterraResponsiveBanner />
+            <AdsterraSmartLink />
+          </div>
+
           {/* Quick Specs Card */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
             <div className="bg-[#16181f] border border-white/10 rounded-xl p-4">
@@ -711,6 +718,12 @@ export default function Watch() {
           )}
         </div>
 
+        {/* Compact 300x250 + Native Banner before recommendations */}
+        <div className="flex flex-col items-center gap-4 pb-8">
+          <AdsterraRectangle />
+          <AdsterraNativeBanner className="!px-4 sm:!px-6" />
+        </div>
+
         {/* Recommendations */}
         {details?.recommendations?.results?.length > 0 && (
           <div className="pb-12">
@@ -721,6 +734,8 @@ export default function Watch() {
             />
           </div>
         )}
+
+        <AdsterraSkyscraperRow className="px-4 sm:px-6 md:pl-[110px] lg:pl-[130px] lg:pr-12 pb-8" />
       </div>
     </>
   );
