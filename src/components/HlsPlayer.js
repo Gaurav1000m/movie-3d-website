@@ -95,14 +95,27 @@ export default function HlsPlayer({ src, poster, autoPlay = true, className = ""
       retryCount.current = 0;
 
       if (Hls.isSupported()) {
-        // Enhanced HLS configuration optimized for LIVE streaming
+        // Smooth, fluent HLS configuration optimized for Live TV playback
         const hls = new Hls({
-          // Live streaming specific settings
-          maxBufferLength: isLive ? 15 : 30,
-          maxMaxBufferLength: isLive ? 30 : 60,
-          maxBufferSize: 30 * 1000 * 1000,
-          maxBufferHole: 0.3,
+          enableWorker: true,
           lowLatencyMode: false,
+          startLevel: -1,
+          // Generous buffer prevents stuttering on fluctuating networks
+          maxBufferLength: isLive ? 30 : 45,
+          maxMaxBufferLength: isLive ? 60 : 90,
+          backBufferLength: 30,
+          maxBufferSize: 60 * 1000 * 1000,
+          maxBufferHole: 0.5,
+          highBufferWatchdogPeriod: 2,
+          // Keep live edge steady without jumping or reloading constantly
+          liveSyncDurationCount: 3,
+          liveMaxLatencyDurationCount: 10,
+          fragLoadingTimeOut: 15000,
+          manifestLoadingTimeOut: 10000,
+          levelLoadingTimeOut: 10000,
+          fragLoadingMaxRetry: 3,
+          manifestLoadingMaxRetry: 2,
+          levelLoadingMaxRetry: 2,
           backBufferLength: isLive ? 30 : 90,
           
           // Live sync settings - critical for continuous streaming
@@ -143,19 +156,9 @@ export default function HlsPlayer({ src, poster, autoPlay = true, className = ""
           hls.config.liveBackBufferLength = 0;
         }
         
-        hls.on(Hls.Events.MANIFEST_PARSED, (event, data) => {
-          console.log('Manifest parsed, levels:', data.levels.length);
+        hls.on(Hls.Events.MANIFEST_PARSED, () => {
           if (autoPlay) {
-            video.play().catch(e => console.log("Auto-play prevented", e));
-          }
-          
-          // For live streams, set up periodic manifest reload check
-          if (isLive) {
-            manifestReloadRef.current = setInterval(() => {
-              if (hlsRef.current) {
-                hlsRef.current.startLoad();
-              }
-            }, 5000); // Check every 5 seconds
+            video.play().catch(() => {});
           }
         });
 
@@ -203,36 +206,11 @@ export default function HlsPlayer({ src, poster, autoPlay = true, className = ""
                 if (onErrorRef.current) onErrorRef.current(data);
                 break;
             }
-          } else {
-            // Non-fatal errors - handle specific ones
-            if (data.details === Hls.ErrorDetails.BUFFER_STALLED_ERROR) {
-              console.warn("Buffer stalled, trying to nudge");
-              if (hlsRef.current) {
-                hlsRef.current.startLoad();
-              }
-            } else if (data.details === Hls.ErrorDetails.FRAG_LOAD_ERROR) {
-              console.warn("Fragment load error, will retry");
-            }
+          } else if (data.details === Hls.ErrorDetails.BUFFER_STALLED_ERROR && video.paused === false) {
+            // Gently recover from brief buffer stall without resetting the manifest
+            hls.recoverMediaError();
           }
         });
-
-        // Monitor buffer health for live streams
-        if (isLive) {
-          hls.on(Hls.Events.FRAG_BUFFERED, () => {
-            const buffered = video.buffered;
-            if (buffered.length > 0) {
-              const bufferEnd = buffered.end(buffered.length - 1);
-              const currentTime = video.currentTime;
-              const bufferAhead = bufferEnd - currentTime;
-              
-              // If buffer is too low, try to recover
-              if (bufferAhead < 2) {
-                console.warn('Low buffer, forcing reload');
-                hls.startLoad();
-              }
-            }
-          });
-        }
 
       } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
         // Native HLS support (Safari)

@@ -48,8 +48,12 @@ export default async function handler(req, res) {
   for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
     try {
       const controller = new AbortController();
-      // Longer timeout for live streams
-      const timeoutDuration = url.includes('.m3u8') ? 60000 : 45000;
+      // Abort upstream fetch if the viewer disconnects or switches channels
+      req.on('close', () => {
+        if (!res.writableEnded) controller.abort();
+      });
+      // Responsive timeouts so slow dead streams fail cleanly instead of stalling
+      const timeoutDuration = url.includes('.m3u8') ? 15000 : 20000;
       const timeoutId = setTimeout(() => controller.abort(), timeoutDuration);
       
       const origin = new URL(url).origin;

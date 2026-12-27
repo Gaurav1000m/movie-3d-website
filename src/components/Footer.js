@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Twitter, Instagram, Youtube, Facebook } from 'lucide-react';
+import { Twitter, Instagram, Youtube, Facebook, Send } from 'lucide-react';
 
 export default function Footer() {
   return (
@@ -17,6 +17,16 @@ export default function Footer() {
             The ultimate cinematic streaming experience. Enjoy thousands of movies and TV shows instantly.
           </p>
           <div className="flex items-center gap-4 mt-4 text-white">
+            <a
+              href="https://t.me/studywithgaurav0"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Contact Developer on Telegram"
+              title="Telegram: @studywithgaurav0"
+              className="hover:text-sky-400 hover:scale-110 transition-all"
+            >
+              <Send size={20} />
+            </a>
             <a href="#" className="hover:text-gray-300 hover:scale-110 transition-all"><Facebook size={20} /></a>
             <a href="#" className="hover:text-gray-300 hover:scale-110 transition-all"><Twitter size={20} /></a>
             <a href="#" className="hover:text-gray-300 hover:scale-110 transition-all"><Instagram size={20} /></a>
@@ -37,9 +47,18 @@ export default function Footer() {
         <div>
           <h4 className="text-gray-300 font-semibold mb-6">Support</h4>
           <ul className="space-y-3 text-sm">
-            <li><a href="#" className="hover:text-white transition-colors">FAQ</a></li>
-            <li><a href="#" className="hover:text-white transition-colors">Help Center</a></li>
-            <li><a href="#" className="hover:text-white transition-colors">Account Setup</a></li>
+            <li>
+              <a
+                href="https://t.me/studywithgaurav0"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-sky-400 hover:text-white transition-colors font-medium"
+              >
+                Developer Contact (Telegram)
+              </a>
+            </li>
+            <li><Link href="/support" className="hover:text-white transition-colors">Help Center &amp; FAQ</Link></li>
+            <li><Link href="/privacy" className="hover:text-white transition-colors">Privacy Policy</Link></li>
             <li><a href="#" className="hover:text-white transition-colors">Supported Devices</a></li>
           </ul>
         </div>

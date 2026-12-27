@@ -2,7 +2,7 @@ import { useState } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
-import { HelpCircle, ChevronDown, MessageCircle, Mail, Phone, ArrowLeft } from 'lucide-react';
+import { HelpCircle, ChevronDown, Send, Mail, Phone, ArrowLeft } from 'lucide-react';
 
 const FAQS = [
   {
@@ -61,13 +61,21 @@ export default function Support() {
 
         {/* Contact Methods */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-16">
-           <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.1 }} className="bg-white/[0.02] backdrop-blur-xl border border-white/5 rounded-3xl p-6 text-center shadow-lg group hover:bg-white/[0.04] transition-all cursor-pointer">
-              <div className="w-14 h-14 bg-indigo-500/10 text-indigo-400 rounded-full flex items-center justify-center mx-auto mb-4 group-hover:scale-110 group-hover:bg-indigo-500/20 transition-all">
-                  <MessageCircle size={28} />
+           <motion.a
+              href="https://t.me/studywithgaurav0"
+              target="_blank"
+              rel="noopener noreferrer"
+              initial={{ y: 20, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              transition={{ delay: 0.1 }}
+              className="bg-white/[0.02] backdrop-blur-xl border border-white/5 rounded-3xl p-6 text-center shadow-lg group hover:bg-white/[0.04] hover:border-sky-400/30 transition-all cursor-pointer block"
+           >
+              <div className="w-14 h-14 bg-sky-500/10 text-sky-400 rounded-full flex items-center justify-center mx-auto mb-4 group-hover:scale-110 group-hover:bg-sky-500/20 transition-all">
+                  <Send size={26} />
               </div>
-              <h3 className="font-bold text-lg mb-1 tracking-tight text-white">Live Chat</h3>
-              <p className="text-sm text-gray-400">Usually responds in minutes</p>
-           </motion.div>
+              <h3 className="font-bold text-lg mb-1 tracking-tight text-white">Telegram</h3>
+              <p className="text-sm text-sky-400">@studywithgaurav0</p>
+           </motion.a>
            <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.2 }} className="bg-white/[0.02] backdrop-blur-xl border border-white/5 rounded-3xl p-6 text-center shadow-lg group hover:bg-white/[0.04] transition-all cursor-pointer">
               <div className="w-14 h-14 bg-rose-500/10 text-rose-400 rounded-full flex items-center justify-center mx-auto mb-4 group-hover:scale-110 group-hover:bg-rose-500/20 transition-all">
                   <Mail size={28} />

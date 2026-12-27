@@ -35,22 +35,22 @@ export default function Home({ initialData }) {
   return (
     <>
       <Head>
-        <title>Cineverse - Watch Free Movies, TV Series, Anime in Hindi &amp; Live TV Online</title>
+        <title>Cineverse - Best Movie Streaming Website | Free Movies, TV Series, Anime in Hindi &amp; Live TV</title>
         <meta
           name="description"
-          content="Stream the latest movies, Bollywood & Hollywood hits, TV series, anime in Hindi (sub & dub), and live TV channels online free in HD on Cineverse."
+          content="Cineverse is the best movie streaming website to watch latest movies, Bollywood & Hollywood hits, TV series, anime in Hindi (sub & dub), and live TV channels online free in HD."
         />
         <meta
           name="keywords"
-          content="Cineverse, online movie watch free, free movie streaming website, anime in hindi, watch anime free, hindi dubbed anime, watch tv series online free, bollywood movies hd, hollywood movies hd, live tv channels online"
+          content="best movie streaming website, Cineverse, online movie watch free, free movie streaming website, anime in hindi, watch anime free, hindi dubbed anime, watch tv series online free, bollywood movies hd, hollywood movies hd, live tv channels online"
         />
         <meta
           property="og:title"
-          content="Cineverse - Watch Free Movies, TV Series, Anime in Hindi & Live TV"
+          content="Cineverse - Best Movie Streaming Website | Free Movies, Series, Anime & Live TV"
         />
         <meta
           property="og:description"
-          content="Stream movies, TV shows, Hindi-dubbed anime, and live TV channels online free in HD."
+          content="Stream movies, TV shows, Hindi-dubbed anime, and live TV channels online free in HD on Cineverse."
         />
         <script
           type="application/ld+json"
@@ -60,7 +60,7 @@ export default function Home({ initialData }) {
               '@type': 'WebSite',
               name: 'Cineverse',
               description:
-                'Free online streaming guide for movies, TV series, anime in Hindi, and live TV channels.',
+                'Best movie streaming website to watch movies, TV series, anime in Hindi, and live TV channels online free in HD.',
               potentialAction: {
                 '@type': 'SearchAction',
                 target: '/search?q={search_term_string}',

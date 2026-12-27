@@ -9,11 +9,11 @@ export default function Document() {
         <meta name="robots" content="index, follow" />
         <meta
           name="description"
-          content="Cineverse — Watch movies, TV series, anime in Hindi, English & Japanese, and live TV channels online free in HD."
+          content="Cineverse — The best movie streaming website to watch free movies, TV series, anime in Hindi, and live TV channels online in HD."
         />
         <meta
           name="keywords"
-          content="Cineverse, watch movies online free, free movie streaming website, watch TV series online, anime in Hindi, anime sub dub free, live TV channels online, Hindi dubbed movies, Bollywood movies online, HD streaming"
+          content="best movie streaming website, Cineverse, watch movies online free, free movie streaming website, watch TV series online, anime in Hindi, anime sub dub free, live TV channels online, Hindi dubbed movies, Bollywood movies online, HD streaming"
         />
         <meta property="og:site_name" content="Cineverse" />
         <meta property="og:type" content="website" />
