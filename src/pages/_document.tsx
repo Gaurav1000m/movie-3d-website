@@ -26,6 +26,12 @@ export default function Document() {
         <link rel="dns-prefetch" href="https://player.videasy.net" />
         <link rel="preconnect" href="https://api.videasy.net" crossOrigin="anonymous" />
         <link rel="dns-prefetch" href="https://api.videasy.net" />
+        <link rel="preconnect" href="https://bancadeltempoidea.org" crossOrigin="anonymous" />
+        <link rel="dns-prefetch" href="https://bancadeltempoidea.org" />
+        <link rel="preconnect" href="https://aarems.org" crossOrigin="anonymous" />
+        <link rel="dns-prefetch" href="https://aarems.org" />
+        <link rel="preconnect" href="https://directyp.org" crossOrigin="anonymous" />
+        <link rel="dns-prefetch" href="https://directyp.org" />
       </Head>
       <body className="antialiased">
         <Main />

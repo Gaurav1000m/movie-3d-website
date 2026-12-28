@@ -40,8 +40,9 @@ export function AdsterraIframeBanner({
 
   // Lazy-activate banners just before they enter the viewport to avoid network congestion
   useEffect(() => {
+    if (isLoading || !shouldShowAds || isNearViewport) return;
     const el = wrapperRef.current;
-    if (!el || isNearViewport) return;
+    if (!el) return;
 
     if (typeof IntersectionObserver === 'undefined') {
       const t = setTimeout(() => setIsNearViewport(true), 0);
@@ -59,10 +60,11 @@ export function AdsterraIframeBanner({
     );
     io.observe(el);
     return () => io.disconnect();
-  }, [isNearViewport]);
+  }, [isNearViewport, shouldShowAds, isLoading]);
 
   // Auto-scale banner to match its container width cleanly
   useEffect(() => {
+    if (isLoading || !shouldShowAds) return;
     const el = wrapperRef.current;
     if (!el) return;
 
@@ -70,7 +72,7 @@ export function AdsterraIframeBanner({
       const availableW = el.clientWidth || width;
       const wScale = availableW / width;
       const cap = allowUpscale ? maxScale : 1;
-      setScale(Math.min(cap, Math.max(0.5, wScale)));
+      setScale(Math.min(cap, Math.max(0.35, wScale)));
     };
 
     updateScale();
@@ -81,11 +83,15 @@ export function AdsterraIframeBanner({
     }
     window.addEventListener('resize', updateScale);
     return () => window.removeEventListener('resize', updateScale);
-  }, [width, allowUpscale, maxScale]);
+  }, [width, allowUpscale, maxScale, shouldShowAds, isLoading]);
 
   // Write real Adsterra script inside an isolated same-origin iframe once near viewport
   useEffect(() => {
-    if (isLoading || !shouldShowAds || !isNearViewport) return;
+    if (isLoading || !shouldShowAds) {
+      loadedKeyRef.current = '';
+      return;
+    }
+    if (!isNearViewport) return;
     const iframe = iframeRef.current;
     if (!iframe) return;
 
@@ -124,7 +130,7 @@ export function AdsterraIframeBanner({
       'params' : {}
     };
   </script>
-  <script type="text/javascript" async data-cfasync="false" src="https://bancadeltempoidea.org/22/${unitKey}"></script>
+  <script type="text/javascript" data-cfasync="false" src="https://bancadeltempoidea.org/22/${unitKey}"></script>
 </body>
 </html>`);
       doc.close();
@@ -244,8 +250,9 @@ export function AdsterraNativeBanner({ className = '' }) {
   const [isNearViewport, setIsNearViewport] = useState(false);
 
   useEffect(() => {
+    if (isLoading || !shouldShowAds || isNearViewport) return;
     const el = wrapperRef.current;
-    if (!el || isNearViewport) return;
+    if (!el) return;
 
     if (typeof IntersectionObserver === 'undefined') {
       const t = setTimeout(() => setIsNearViewport(true), 0);
@@ -263,7 +270,7 @@ export function AdsterraNativeBanner({ className = '' }) {
     );
     io.observe(el);
     return () => io.disconnect();
-  }, [isNearViewport]);
+  }, [isNearViewport, shouldShowAds, isLoading]);
 
   useEffect(() => {
     if (isLoading || !shouldShowAds || !isNearViewport) return;
@@ -322,7 +329,7 @@ export function AdsterraSkyscraper({ variant = '600', className = '' }) {
 }
 
 /**
- * Row of 9 long vertical 160x600 skyscraper banners placed at the end of pages and sections.
+ * Row of 10 long vertical 160x600 skyscraper banners placed at the end of pages and sections.
  */
 export function AdsterraSkyscraperRow({ className = '' }) {
   const { shouldShowAds, isLoading } = useShouldShowAds();
@@ -330,8 +337,8 @@ export function AdsterraSkyscraperRow({ className = '' }) {
 
   return (
     <div className={`w-full py-6 px-2 ${className}`}>
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-9 gap-3 justify-items-center items-start">
-        {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((idx) => (
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-5 xl:grid-cols-10 gap-2 xl:gap-3 justify-items-center items-start">
+        {Array.from({ length: 10 }, (_, idx) => (
           <div key={`sky-row-${idx}`} className="w-full max-w-[160px] flex justify-center">
             <AdsterraIframeBanner
               unitKey={ADSTERRA_KEYS.SKYSCRAPER_160x600}
@@ -402,8 +409,7 @@ export function AdsterraCardTile({ variant = 'poster', isGrid = false, className
           unitKey={ADSTERRA_KEYS.SKYSCRAPER_160x300}
           width={160}
           height={300}
-          allowUpscale={true}
-          maxScale={1.6}
+          allowUpscale={false}
         />
       </div>
     </div>
